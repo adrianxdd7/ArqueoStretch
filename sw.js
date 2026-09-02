@@ -47,8 +47,12 @@ const ASSETS = [
     './worker/png-writer.js',
     './manifest.json',
     './favicon.svg',
+    './favicon.ico',
+    './favicon-16x16.png',
+    './favicon-32x32.png',
     './icon-192.png',
-    './icon-512.png'
+    './icon-512.png',
+    './icon-512-maskable.png'
 ];
 
 self.addEventListener('install', (event) => {
