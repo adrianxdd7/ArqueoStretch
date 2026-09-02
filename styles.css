@@ -346,6 +346,10 @@ label:has(.visually-hidden-input:focus-visible) {
     touch-action: none;
 }
 
+.stage.marking-training {
+    cursor: crosshair;
+}
+
 .stage__inner {
     position: absolute;
     inset: 0;
@@ -368,6 +372,31 @@ label:has(.visually-hidden-input:focus-visible) {
     background: rgba(55, 214, 122, 0.12);
     box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
     pointer-events: none;
+}
+
+/* Zonas de entrenamiento (pintura/soporte): mismo encaje que .stage__roi,
+   una caja por zona marcada, en vez de una única selección. */
+#trainingOverlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.training-box {
+    position: absolute;
+    border: 1.5px solid;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+}
+
+.training-box--pintura {
+    border-color: var(--danger-hi);
+    background: rgba(208, 101, 92, 0.18);
+}
+
+.training-box--soporte {
+    border-color: var(--roi);
+    background: rgba(55, 214, 122, 0.12);
 }
 
 /* Mapa de calor de la extracción de forma: va encima de canvasView con la
@@ -514,6 +543,27 @@ label:has(.visually-hidden-input:focus-visible) {
 
 .btn:active {
     background: var(--panel);
+}
+
+/* Aviso de "todavía no lo has abierto" sobre un botón. Se usa en el manual
+   técnico: al entrar en modo Profesional hay 12 algoritmos nuevos que
+   elegir, y el manual que los explica queda al final de la columna B, fuera
+   de la vista inicial. El punto desaparece en cuanto se abre una vez
+   (localStorage) y no vuelve a salir. */
+.btn--notify {
+    position: relative;
+}
+
+.btn--notify::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--teal-hi);
+    box-shadow: 0 0 0 2px var(--panel);
 }
 
 .btn--primary {
@@ -1312,6 +1362,14 @@ body.clean-screen .fieldbar {
 body.pro-mode-active .pro-card { display: flex !important; }
 body.pro-mode-active .pro-only { display: block !important; }
 body.pro-mode-active .simple-only { display: none !important; }
+
+/* Extracción de figuras es una herramienta aparte, con un único panel:
+   que ocupe el ancho completo del panel-col en vez de quedarse en media
+   columna con hueco vacío al lado. */
+#extractionPanelCol > .panel-group[data-column="a"] {
+    grid-column: 1 / -1;
+    max-width: 560px;
+}
 
 /* -------------------------------------------------------------------------
    20. TIRADOR HORIZONTAL (móvil / tableta)

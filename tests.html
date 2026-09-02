@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>ArqueoStretch — tests de worker.js</title>
+<style>
+    body { background:#101013; color:#ecebe9; font:14px/1.5 ui-monospace, Menlo, Consolas, monospace; padding:24px; }
+    h1 { font-size:16px; font-weight:600; margin:0 0 4px; }
+    p.sub { color:#a0a0aa; margin:0 0 20px; }
+    .row { display:flex; gap:10px; align-items:baseline; padding:6px 0; border-bottom:1px solid #212129; }
+    .row.pass .name::before { content:"OK  "; color:#4b9e6a; }
+    .row.fail .name::before { content:"FAIL "; color:#c0564e; }
+    .row.fail .detail { color:#d0655c; }
+    .detail { color:#71717d; font-size:12px; }
+    #summary { margin-top:16px; font-weight:600; }
+    #summary.ok { color:#57b579; }
+    #summary.bad { color:#d0655c; }
+</style>
+</head>
+<body>
+<h1>ArqueoStretch — tests de worker.js</h1>
+<p class="sub">
+    Comprobaciones de regresión para las funciones matemáticas puras del worker
+    (Jacobi, CIELAB, CRC32, niveles, parámetros de espacio de color). Sin
+    dependencias ni build, igual que el resto del proyecto: abre este archivo
+    con el mismo servidor local que la app (<code>python -m http.server 8000</code>)
+    y entra en <code>/tests.html</code>.
+</p>
+<div id="results"></div>
+<div id="summary"></div>
+
+<script type="module">
+/* -------------------------------------------------------------------------
+ * Runner mínimo: sin framework, solo para no depender de nada nuevo.
+ * Se importa directamente de los módulos de worker/ (no de worker.js, que
+ * es solo el punto de entrada del Worker y asume ese contexto global).
+ * ---------------------------------------------------------------------- */
+import { jacobiEigenDecomposition } from './worker/linalg.js';
+import { fLab, fLabInv, xyz2rgbVal, spaceParams, MODE_YUV, MODE_YXX, MODE_RGB } from './worker/color-space.js';
+import { buildLevelsLut } from './worker/stretch.js';
+import { crc32 } from './worker/png-writer.js';
+
+const results = [];
+
+function test(name, fn) {
+    try {
+        fn();
+        results.push({ name, pass: true });
+    } catch (err) {
+        results.push({ name, pass: false, detail: err.message });
+    }
+}
+
+function assert(cond, msg) {
+    if (!cond) throw new Error(msg || "assertion failed");
+}
+
+function assertClose(actual, expected, tol, msg) {
+    if (Math.abs(actual - expected) > tol) {
+        throw new Error(`${msg || "valor fuera de tolerancia"}: esperado ${expected}, obtenido ${actual} (tol ${tol})`);
+    }
+}
+
+/* --- jacobiEigenDecomposition ------------------------------------------ */
+test("jacobi: matriz diagonal devuelve los propios valores de la diagonal", () => {
+    const A = [[2, 0, 0], [0, 5, 0], [0, 0, 9]];
+    const { values } = jacobiEigenDecomposition(A);
+    const sorted = [...values].sort((a, b) => a - b);
+    assertClose(sorted[0], 2, 1e-8);
+    assertClose(sorted[1], 5, 1e-8);
+    assertClose(sorted[2], 9, 1e-8);
+});
+
+test("jacobi: los autovectores son ortonormales (V^T V = I)", () => {
+    const A = [[4, 1, 0.5], [1, 3, 0.2], [0.5, 0.2, 2]];
+    const { vectors: V } = jacobiEigenDecomposition(A);
+    for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+            let dot = 0;
+            for (let k = 0; k < 3; k++) dot += V[k][i] * V[k][j];
+            assertClose(dot, i === j ? 1 : 0, 1e-6, `columna ${i}·${j}`);
+        }
+    }
+});
+
+test("jacobi: V · diag(valores) · V^T reconstruye la matriz original", () => {
+    const A = [[4, 1, 0.5], [1, 3, 0.2], [0.5, 0.2, 2]];
+    const { values, vectors: V } = jacobiEigenDecomposition(A);
+    for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+            let sum = 0;
+            for (let k = 0; k < 3; k++) sum += V[i][k] * values[k] * V[j][k];
+            assertClose(sum, A[i][j], 1e-6, `A[${i}][${j}]`);
+        }
+    }
+});
+
+/* --- fLab / fLabInv (no linealidad de CIELAB) --------------------------- */
+test("fLab/fLabInv: el redondeo va y vuelve dentro de la tolerancia de la LUT", () => {
+    for (const t of [0, 0.001, 0.05, 0.2, 0.5, 0.8859, 1.0, 1.3]) {
+        const back = fLabInv(fLab(t));
+        assertClose(back, t, 5e-3, `t=${t}`);
+    }
+});
+
+test("fLab: por debajo del umbral lineal usa la recta, no el cubo", () => {
+    assertClose(fLab(0), 0.13793103448275862, 1e-9);
+});
+
+/* --- xyz2rgbVal (codificación sRGB) ------------------------------------- */
+test("xyz2rgbVal: recorta a [0, 255] en los extremos", () => {
+    assert(xyz2rgbVal(-10) === 0, "valor negativo debería recortar a 0");
+    assert(xyz2rgbVal(1000) === 255, "valor por encima de 100 debería recortar a 255");
+});
+
+test("xyz2rgbVal: es monótona no decreciente", () => {
+    let prev = -1;
+    for (let v = 0; v <= 100; v += 5) {
+        const out = xyz2rgbVal(v);
+        assert(out >= prev, `xyz2rgbVal(${v})=${out} bajó respecto al valor anterior ${prev}`);
+        prev = out;
+    }
+});
+
+/* --- crc32 (integridad de los PNG exportados) ---------------------------
+ * Vector de prueba estándar: CRC32("123456789") = 0xCBF43926. Si esto falla,
+ * cualquier PNG exportado por la app estaría corrupto en su CRC. */
+test("crc32: vector de prueba estándar 123456789 -> 0xCBF43926", () => {
+    const bytes = new TextEncoder().encode("123456789");
+    assert(crc32(bytes) === 0xCBF43926, "crc32 no coincide con el vector conocido");
+});
+
+/* --- buildLevelsLut ------------------------------------------------------ */
+test("buildLevelsLut: niveles identidad (0/255/gamma 1) no generan LUT", () => {
+    const lut = buildLevelsLut({ black: 0, white: 255, gamma: 1 });
+    assert(lut === null, "se esperaba null para no gastar una pasada extra en identidad");
+});
+
+test("buildLevelsLut: gamma 2 oscurece el punto medio", () => {
+    const lut = buildLevelsLut({ black: 0, white: 255, gamma: 2 });
+    assert(lut !== null, "gamma distinto de 1 debe generar LUT");
+    // t=0.5 elevado a 1/gamma=0.5 da 0.5^0.5 ≈ 0.707, más claro que el lineal
+    assertClose(lut[128], Math.round(Math.pow(128 / 255, 0.5) * 255), 1);
+});
+
+/* --- spaceParams: cada algoritmo pide el espacio y los pesos que dice el
+ * manual (index.html) que usa, para que un cambio de pesos no pase
+ * desapercibido sin querer. */
+test("spaceParams: yuv_stretch usa MODE_YUV", () => {
+    assert(spaceParams('yuv_stretch').mode === MODE_YUV);
+});
+
+test("spaceParams: yre pondera la luminancia mucho más que ybr", () => {
+    const yre = spaceParams('yre'), ybr = spaceParams('ybr');
+    assert(yre.mode === MODE_YXX && ybr.mode === MODE_YXX);
+    assert(yre.ky > ybr.ky, "YRE debería llevar más peso de luminancia que YBR, por definición");
+});
+
+test("spaceParams: filtro desconocido cae en MODE_RGB por defecto", () => {
+    assert(spaceParams('esto-no-existe').mode === MODE_RGB);
+});
+
+/* -------------------------------------------------------------------------
+ * Render
+ * ---------------------------------------------------------------------- */
+const container = document.getElementById('results');
+let passCount = 0;
+for (const r of results) {
+    const row = document.createElement('div');
+    row.className = 'row ' + (r.pass ? 'pass' : 'fail');
+    row.innerHTML = `<span class="name">${r.name}</span>` + (r.detail ? `<span class="detail">— ${r.detail}</span>` : '');
+    container.appendChild(row);
+    if (r.pass) passCount++;
+}
+const summary = document.getElementById('summary');
+summary.textContent = `${passCount} / ${results.length} pasan`;
+summary.className = passCount === results.length ? 'ok' : 'bad';
+</script>
+</body>
+</html>

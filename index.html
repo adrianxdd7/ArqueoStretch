@@ -133,7 +133,12 @@
             </div>
         </header>
 
-        <div class="segmented" role="tablist" aria-label="Modo de trabajo">
+        <div class="segmented segmented--app" role="tablist" aria-label="Herramienta">
+            <button class="segmented__btn active" id="appModeRealceBtn" role="tab" aria-selected="true" type="button">Realce</button>
+            <button class="segmented__btn" id="appModeExtractionBtn" role="tab" aria-selected="false" type="button">Extracción de figuras</button>
+        </div>
+
+        <div class="segmented" role="tablist" aria-label="Modo de trabajo" id="realceModeTabs">
             <button class="segmented__btn active" id="tabSimple" role="tab" aria-selected="true" type="button">Simple</button>
             <button class="segmented__btn" id="tabProfesional" role="tab" aria-selected="false" type="button">Profesional</button>
         </div>
@@ -150,6 +155,7 @@
                     <canvas id="canvasView" class="hidden" role="img" aria-label="Imagen procesada"></canvas>
                     <canvas id="shapeOverlayCanvas" class="hidden" aria-hidden="true"></canvas>
                     <div class="stage__roi hidden" id="roiOverlay"></div>
+                    <div id="trainingOverlay" aria-hidden="true"></div>
                 </div>
 
                 <div class="stage__toast hidden" id="viewerToast" role="status" aria-live="polite"></div>
@@ -203,7 +209,7 @@
     <div class="splitter" id="resizer" role="separator" aria-orientation="vertical" aria-label="Ajustar el reparto de ancho" tabindex="0" aria-valuemin="25" aria-valuemax="75"></div>
 
     <!-- ============================ PANELES =========================== -->
-    <div class="app__panel-col">
+    <div class="app__panel-col" id="realcePanelCol">
 
         <!-- ----- Columna A: análisis ----- -->
         <div class="panel-group" data-column="a">
@@ -216,6 +222,11 @@
 
                 <div class="pigments" id="presetButtonGrid" role="group" aria-label="Presets por pigmento"></div>
 
+                <!-- Mismo dato que el grid de arriba, en forma de <select>: en
+                     escritorio es un acceso rápido por teclado (escribir la
+                     inicial salta al preset); en móvil sobra porque las
+                     muestras ya caben en pantalla, así que styles.css lo
+                     oculta ahí (regla junto a "sobra: mandan las muestras"). -->
                 <div class="field" id="presetSelectField">
                     <label class="field__label" for="presetSelect" id="presetSelectLabel">Elegir de la lista</label>
                     <select class="select" id="presetSelect"></select>
@@ -342,64 +353,6 @@
                 </div>
             </section>
 
-            <section class="panel pro-card" id="shapeExtractCard">
-                <div class="panel__head">
-                    <span class="eyebrow">Extraer forma</span>
-                </div>
-                <p class="field__hint">
-                    Separa pintura de soporte por probabilidad, no por una frontera nítida:
-                    ningún método de decorrelación elimina el ruido del todo, así que el
-                    resultado se expresa como cercanía a cada grupo, no como una decisión
-                    binaria. El umbral de abajo es una elección tuya, no del algoritmo, y
-                    queda documentado en cada exportación.
-                </p>
-
-                <button class="btn btn--block" id="calcShapeBtn" type="button">
-                    <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
-                    Calcular clasificación
-                </button>
-
-                <p class="field__hint" id="shapeStatus">Todavía no se ha calculado ninguna clasificación para esta imagen.</p>
-
-                <label class="check">
-                    <input type="checkbox" id="shapeOverlayToggle" disabled>
-                    <span>Ver mapa de probabilidad sobre la imagen</span>
-                </label>
-
-                <div class="slider-block">
-                    <div class="slider-block__head">
-                        <label class="field__label" for="shapeThreshold">Umbral de corte</label>
-                        <span class="slider-block__value" id="shapeThresholdValue">50 %</span>
-                    </div>
-                    <input class="range" type="range" id="shapeThreshold" min="1" max="99" step="1" value="50">
-                    <p class="field__hint">Por encima del umbral, se considera pintura. Ajústalo mirando el mapa de calor.</p>
-                </div>
-
-                <hr class="divider">
-
-                <div class="field">
-                    <span class="field__label">Exportar</span>
-                    <div class="btn-group" style="flex-direction:column;align-items:stretch;gap:8px">
-                        <button class="btn btn--sm" id="exportShapeProbBtn" type="button" disabled>
-                            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
-                            Mapa de probabilidad (.png)
-                        </button>
-                        <button class="btn btn--sm" id="exportShapeSilhouetteBtn" type="button" disabled>
-                            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
-                            Silueta recortada, fondo transparente (.png)
-                        </button>
-                        <button class="btn btn--sm" id="exportShapeContourBtn" type="button" disabled>
-                            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
-                            Contorno vectorial para calco (.svg)
-                        </button>
-                    </div>
-                    <p class="field__hint">
-                        El mapa y la silueta se generan a la resolución completa del original.
-                        El contorno vectorial se traza sobre la vista previa: para más detalle,
-                        sube la resolución de trabajo y vuelve a calcular la clasificación.
-                    </p>
-                </div>
-            </section>
         </div>
 
         <!-- ----- Columna B: salida y documentación ----- -->
@@ -623,11 +576,11 @@
                         <article class="manual__entry">
                             <h4 class="manual__title">Extraer forma (calco)</h4>
                             <div class="manual__term">Qué hace</div>
-                            <p>Proyecta la imagen a su espacio PCA y separa las muestras en dos grupos con k-medias. Cada píxel se clasifica por su cercanía relativa a ambos centroides, así que el resultado es una probabilidad continua entre 0 y 1, no una decisión de sí o no.</p>
+                            <p>Clasificador supervisado de máxima verosimilitud (Montero Ruiz et al., 1998; Rogerio-Candelera &amp; Élez Villar, Altamira): marcas zonas de pintura y de soporte que conoces con certeza, se modela cada clase como una gaussiana en RGB, y cada píxel se clasifica según a cuál de las dos se parece más. El resultado es una probabilidad continua entre 0 y 1, no una decisión de sí o no.</p>
                             <div class="manual__term">Para qué sirve</div>
                             <p>Mapa de probabilidad para publicar junto al calco, silueta recortada con fondo transparente, y contorno vectorial en SVG para pasar a un programa de vectores.</p>
                             <div class="manual__term">Límites</div>
-                            <p>Un calco binario simplifica algo que casi nunca tiene una frontera nítida: ninguna técnica de decorrelación elimina el ruido del todo (Cerrillo Cuenca, 2024). El umbral de corte es una decisión de quien exporta, y en encuadres muy cerrados sobre el motivo los dos grupos pueden salir invertidos: conviene revisarlo con el mapa de calor antes de exportar.</p>
+                            <p>Un calco binario simplifica algo que casi nunca tiene una frontera nítida: ninguna técnica de decorrelación elimina el ruido del todo (Cerrillo Cuenca, 2024). El umbral de corte es una decisión de quien exporta. La calidad depende de las zonas marcadas: si son pocas, pequeñas o poco representativas de la variación real de la foto, la clasificación se resiente — añade más zonas antes de desconfiar del método.</p>
                         </article>
 
                         <article class="manual__entry">
@@ -650,6 +603,132 @@
                     </ul>
                 </div>
             </section>
+        </div>
+    </div>
+
+    <!-- ==================== EXTRACCIÓN DE FIGURAS ===================== -->
+    <div class="app__panel-col hidden" id="extractionPanelCol">
+        <div class="panel-group" data-column="a">
+
+            <section class="panel" id="shapeExtractCard">
+                <div class="panel__head">
+                    <span class="eyebrow">Extraer forma</span>
+                </div>
+                <p class="field__hint">
+                    Clasificador supervisado: marca zonas de pintura y de soporte que
+                    conozcas con certeza, y cada píxel se clasifica según a cuál de las
+                    dos clases se parece más. No es una decisión nítida por píxel, sino
+                    una probabilidad continua entre ambas — el umbral de abajo es una
+                    elección tuya, no del algoritmo, y queda documentado en cada
+                    exportación.
+                </p>
+
+                <div class="field">
+                    <span class="field__label">Entrenamiento por zonas</span>
+                    <p class="field__hint">
+                        Marca varias zonas pequeñas y representativas de cada clase
+                        arrastrando sobre la imagen, como al dibujar la zona de cálculo.
+                        Cuantas más zonas y más representativas de la variación real
+                        (sombras, distintos tonos de roca, distintos grosores de
+                        pigmento), mejor separa el clasificador.
+                    </p>
+                    <div class="btn-group">
+                        <button class="btn btn--sm" id="markPaintBtn" type="button" aria-pressed="false">
+                            <svg class="icon" aria-hidden="true"><use href="#i-crop"/></svg>
+                            Marcar pintura
+                        </button>
+                        <button class="btn btn--sm" id="markSupportBtn" type="button" aria-pressed="false">
+                            <svg class="icon" aria-hidden="true"><use href="#i-crop"/></svg>
+                            Marcar soporte
+                        </button>
+                    </div>
+                    <div class="stats">
+                        <div class="stat"><span class="stat__key">PINTURA</span><span class="stat__val" id="paintRegionCount">0 zonas</span></div>
+                        <div class="stat"><span class="stat__key">SOPORTE</span><span class="stat__val" id="supportRegionCount">0 zonas</span></div>
+                    </div>
+                    <button class="btn btn--sm btn--danger" id="clearTrainingBtn" type="button">
+                        <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>
+                        Borrar zonas marcadas
+                    </button>
+                </div>
+
+                <hr class="divider">
+
+                <button class="btn btn--block" id="calcShapeBtn" type="button">
+                    <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+                    Calcular clasificación
+                </button>
+
+                <p class="field__hint" id="shapeStatus">Todavía no se ha calculado ninguna clasificación para esta imagen.</p>
+
+                <label class="check">
+                    <input type="checkbox" id="shapeOverlayToggle" disabled>
+                    <span>Ver mapa de probabilidad sobre la imagen</span>
+                </label>
+
+                <div class="slider-block">
+                    <div class="slider-block__head">
+                        <label class="field__label" for="shapeThreshold">Umbral de corte</label>
+                        <span class="slider-block__value" id="shapeThresholdValue">50 %</span>
+                    </div>
+                    <input class="range" type="range" id="shapeThreshold" min="1" max="99" step="1" value="50">
+                    <p class="field__hint">Corte sobre la probabilidad de pintura del clasificador: por encima del umbral, se considera pintura. No es un corte arbitrario sobre un agrupamiento genérico — es la confianza real de la clasificación entrenada. Ajústalo mirando el mapa de calor.</p>
+                </div>
+
+                <hr class="divider">
+
+                <div class="field">
+                    <label class="check">
+                        <input type="checkbox" id="morphCleanupToggle" disabled>
+                        <span>Limpieza morfológica (quitar motas sueltas)</span>
+                    </label>
+                    <p class="field__hint">
+                        Textura y grietas de la roca a veces caen puntualmente del lado
+                        "pintura" del clasificador, repartidas por toda la imagen. Esta
+                        limpieza aplica una apertura morfológica sobre la máscara ya
+                        recortada por el umbral: quita motas aisladas de pocos píxeles
+                        sin encoger de forma apreciable el contorno de una figura de
+                        tamaño normal.
+                    </p>
+                    <div class="slider-block">
+                        <div class="slider-block__head">
+                            <label class="field__label" for="morphRadius">Tamaño del elemento estructurante</label>
+                            <span class="slider-block__value" id="morphRadiusValue">2 px</span>
+                        </div>
+                        <input class="range" type="range" id="morphRadius" min="0" max="6" step="1" value="2">
+                        <p class="field__hint">En píxeles de la vista previa; se reescala solo a la resolución de cada exportación. 0 desactiva la limpieza sin quitar la marca de la casilla.</p>
+                    </div>
+                </div>
+
+                <hr class="divider">
+
+                <div class="field">
+                    <span class="field__label">Exportar</span>
+                    <div class="btn-group" style="flex-direction:column;align-items:stretch;gap:8px">
+                        <button class="btn btn--sm" id="exportShapeProbBtn" type="button" disabled>
+                            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+                            Mapa de probabilidad (.png)
+                        </button>
+                        <button class="btn btn--sm" id="exportShapeSilhouetteBtn" type="button" disabled>
+                            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+                            Silueta recortada, fondo transparente (.png)
+                        </button>
+                        <button class="btn btn--sm" id="exportShapeContourBtn" type="button" disabled>
+                            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+                            Contorno vectorial para calco (.svg)
+                        </button>
+                    </div>
+                    <p class="field__hint">
+                        El mapa y la silueta se generan a la resolución completa del original.
+                        El contorno vectorial se traza sobre la vista previa: para más detalle,
+                        sube la resolución de trabajo y vuelve a calcular la clasificación. El
+                        mapa de probabilidad muestra siempre el resultado sin limpiar, para que
+                        sirva de referencia al ajustar el umbral; la limpieza morfológica, si
+                        está activada, se aplica a la silueta y al contorno.
+                    </p>
+                </div>
+            </section>
+
         </div>
     </div>
 </div>
@@ -678,6 +757,7 @@
     </div>
 </div>
 
-<script src="app.js" defer></script>
+<script src="version.js" defer></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

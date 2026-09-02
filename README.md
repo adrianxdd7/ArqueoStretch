@@ -190,15 +190,33 @@ estáticos: se editan y ya está. No hay `npm install` ni `build`.
 |---|---|
 | `index.html` | Estructura de la página y el juego de iconos SVG |
 | `styles.css` | Todos los estilos, con las variables de diseño al principio |
-| `app.js` | Interfaz, pipeline de GPU (WebGL2) y coordinación |
-| `worker.js` | Los cálculos: PCA, Jacobi, k-medias, CIELAB, procesado por bandas y codificador PNG (RGB y RGBA) |
+| `version.js` | Fuente única de `APP_VERSION`. La leen `app.js` y `sw.js` |
+| `app.js` | Punto de entrada (`<script type="module">`): arranca `UIController` y registra el service worker. La interfaz vive en `js/` |
+| `js/ui-controller.js` | Controlador principal: presets, modos, eventos, pipeline de carga de imagen |
+| `js/processing-controller.js` | Coordinación con `worker.js` (mensajes, cola, exportación) |
+| `js/export-manager.js` | Exportación de PNG/JPEG/JSON |
+| `js/shape-extractor.js` | Interfaz de extracción de forma: mapa de calor, umbral, contorno SVG |
+| `js/webgl-pipeline.js` | Shaders WebGL2 de la previsualización en vivo |
+| `js/roi-selector.js`, `js/training-marker.js`, `js/zoom-controller.js` | Gestos sobre el visor: zona de cálculo, zonas de entrenamiento, zoom/paneo |
+| `js/favorites-manager.js`, `js/gps-manager.js`, `js/camera-controller.js`, `js/histogram-controller.js`, `js/resizer-controller.js`, `js/image-loader.js` | Un controlador por función, cada uno en su archivo |
+| `js/dialog.js`, `js/toast.js`, `js/dom.js`, `js/sliders.js`, `js/intensity-scale.js`, `js/filters.js` | Utilidades compartidas sin estado de aplicación |
+| `worker.js` | Punto de entrada del Worker (`{ type: 'module' }`): despacha los mensajes y dirige la exportación por bandas. Importa las matemáticas de `worker/` |
+| `worker/linalg.js` | Descomposición de Jacobi (autovalores/autovectores 3×3) |
+| `worker/color-space.js` | Modos de color (YUV, YXX, LAB), tablas de consulta y `forwardPixel`/`inversePixel` |
+| `worker/stretch.js` | Muestreo, cálculo de constantes (PCA sobre la covarianza), límites por percentiles, niveles y aplicación a píxeles |
+| `worker/shape-classifier.js` | Clasificador pintura/soporte (máxima verosimilitud gaussiana) |
+| `worker/morphology.js` | Apertura morfológica para limpiar la máscara de forma |
+| `worker/structural-filters.js` | Diferencia de gaussianas y máscara de enfoque |
+| `worker/png-writer.js` | CRC32, chunks PNG, filtro Paeth y `PngWriter` |
 | `sw.js` | Service worker: funcionamiento sin conexión |
 | `manifest.json` | Datos para instalarla como aplicación |
 | `favicon.svg`, `icon-*.png` | Iconos |
 
-**Los archivos van todos en la raíz del repositorio.** Si mueves `worker.js` o
-`styles.css` a subcarpetas, hay que actualizar las rutas en `app.js`,
-`index.html` y `sw.js`.
+**`app.js`, `styles.css`, `sw.js`, `version.js` y `worker.js` van en la raíz;
+la interfaz vive en `js/` y las matemáticas del worker en `worker/`, ambas
+importadas con `import` nativo (sin build).** Si mueves cualquiera de estos
+archivos, hay que actualizar las rutas en `index.html`, `sw.js` y en los
+`import` de `app.js`, `js/*.js`, `worker.js` y `worker/*.js` entre sí.
 
 ## Levantarlo en local
 
@@ -222,8 +240,22 @@ automáticamente** en [arqueostretch.vercel.app](https://arqueostretch.vercel.ap
 No hay configuración de compilación porque no hace falta compilar nada.
 
 Si actualizas archivos y no ves los cambios, es el service worker sirviendo la
-versión en caché. Sube `CACHE_NAME` en `sw.js` (por ejemplo de
-`arqueostretch-v0.6` a `v0.7`) para forzar la actualización.
+versión en caché. Sube `APP_VERSION` en `version.js` (por ejemplo de `0.8` a
+`0.9`) para forzar la actualización: `sw.js` deriva `CACHE_NAME` de ese mismo
+valor, así que ya no hay que tocar dos sitios por separado.
+
+### Tests
+
+`tests.html` comprueba las funciones matemáticas puras de `worker/`
+(descomposición de Jacobi, no linealidad de CIELAB, CRC32 de los PNG,
+construcción de la LUT de niveles, pesos de cada espacio de color) contra
+valores conocidos, importándolas directamente como módulos. Sin framework ni
+dependencias: es una página más, servida igual que el resto. Con el servidor
+local ya levantado, entra en `http://localhost:8000/tests.html`.
+
+Sirve sobre todo para lo que ya avisa la sección de abajo: si tocas la
+aritmética del worker, esto detecta a la primera una regresión que antes solo
+se veía comparando píxel a píxel a ojo.
 
 ### Requisitos del navegador
 
@@ -262,9 +294,9 @@ exportación que en pantalla.
 
 ### El PNG está escrito a mano
 
-`worker.js` genera el PNG byte a byte: firma, `IHDR`, bloques `IDAT`
-comprimidos con `CompressionStream('deflate')`, filtro Paeth y `IEND`, con CRC32
-propio.
+`worker/png-writer.js` genera el PNG byte a byte: firma, `IHDR`, bloques
+`IDAT` comprimidos con `CompressionStream('deflate')`, filtro Paeth y `IEND`,
+con CRC32 propio.
 
 No es por gusto. **El elemento `<canvas>` es lo que impone el techo de tamaño en
 los navegadores**: Safari en iOS estuvo casi diez años limitado a 16,7 millones
@@ -275,19 +307,24 @@ cuantización, Huffman), así que sigue pasando por el canvas y hereda su límit
 ### Dónde está cada cosa
 
 - **Añadir un algoritmo de color**: `spaceParams`, `forwardPixel` e
-  `inversePixel` en `worker.js`, más la lista `VALID_FILTERS` en `app.js` y la
-  opción en el `<select id="filterSelect">` de `index.html`.
-- **Añadir un preset**: `presetOrder` y `presets` en `app.js`. Cada uno lleva
-  `swatch` con el color de la muestra.
-- **Cambiar la resolución de trabajo**: `QUALITY_LEVELS` en `app.js`.
+  `inversePixel` en `worker/color-space.js`, más la lista `VALID_FILTERS` en
+  `js/filters.js` y la opción en el `<select id="filterSelect">` de
+  `index.html`.
+- **Añadir un preset**: `presetOrder` y `presets` en `js/ui-controller.js`.
+  Cada uno lleva `swatch` con el color de la muestra.
+- **Cambiar la resolución de trabajo**: `QUALITY_LEVELS` en
+  `js/ui-controller.js`.
 - **Cambiar colores, tamaños o espaciado**: variables CSS al principio de
   `styles.css`.
-- **Tocar la extracción de forma**: `computePcaBasis`, `kmeans2`,
-  `computeShapeConstants` y `pigmentProbability` en `worker.js` calculan la
-  clasificación; `applyShapeProbability` y `applyShapeSilhouette` generan las
-  imágenes de salida. El controlador `ShapeExtractor` en `app.js` coordina la
-  interfaz, dibuja el mapa de calor y traza el contorno vectorial
-  (`traceContourSvg`, *marching squares*) en el propio navegador.
+- **Tocar la extracción de forma**: `computeShapeConstants` y
+  `pigmentProbability` en `worker/shape-classifier.js` entrenan el
+  clasificador de máxima verosimilitud y calculan la probabilidad por
+  píxel; `applyShapeProbability` y `applyShapeSilhouette` (mismo archivo)
+  generan las imágenes de salida, y `morphologicalOpen` en
+  `worker/morphology.js` limpia la máscara. El controlador `ShapeExtractor`
+  en `js/shape-extractor.js` coordina la interfaz, dibuja el mapa de calor y
+  traza el contorno vectorial (`traceContourSvg`, *marching squares*) en el
+  propio navegador.
 
 ## Reglas de diseño
 
@@ -320,8 +357,8 @@ comentario ahí mismo.
 **Cambiar la aritmética del worker cambia resultados ya publicados.** Las
 conversiones de `worker.js` incluyen redondeos que parecen sobrantes pero no lo
 son: mantienen la compatibilidad con los códigos de configuración y los `.json`
-exportados por versiones anteriores. Si modificas ahí, compara la salida píxel a
-píxel contra la versión previa antes de subirlo.
+exportados por versiones anteriores. Si modificas ahí, corre `tests.html` y
+compara la salida píxel a píxel contra la versión previa antes de subirlo.
 
 ---
 
@@ -339,5 +376,4 @@ calco binario, sigue el argumento de:
 > prehistóricas. Elementos para un debate". *Cuadernos de Prehistoria y
 > Arqueología de la Universidad de Granada*, 34, 31-48.
 
-Si usas la herramienta en un trabajo publicado, cita el trabajo original de
-Harman y, si corresponde, el de Cerrillo Cuenca para la extracción de forma.
+Si usas la herramienta en un trabajo publicado, cita el trabajo original.

@@ -6,14 +6,45 @@
  * vez. Así funciona sin cobertura sin quedarse anclada a una versión vieja.
  */
 
-const CACHE_NAME = 'arqueostretch-v0.8';
+// APP_VERSION viene de version.js: una sola cifra que mantener al día,
+// en vez de un CACHE_NAME independiente que es fácil olvidar sincronizar.
+importScripts('./version.js');
+const CACHE_NAME = 'arqueostretch-v' + APP_VERSION;
 
 const ASSETS = [
     './',
     './index.html',
     './styles.css',
+    './version.js',
     './app.js',
+    './js/dom.js',
+    './js/intensity-scale.js',
+    './js/filters.js',
+    './js/sliders.js',
+    './js/dialog.js',
+    './js/toast.js',
+    './js/image-loader.js',
+    './js/webgl-pipeline.js',
+    './js/resizer-controller.js',
+    './js/camera-controller.js',
+    './js/histogram-controller.js',
+    './js/favorites-manager.js',
+    './js/zoom-controller.js',
+    './js/roi-selector.js',
+    './js/training-marker.js',
+    './js/gps-manager.js',
+    './js/processing-controller.js',
+    './js/export-manager.js',
+    './js/shape-extractor.js',
+    './js/ui-controller.js',
     './worker.js',
+    './worker/linalg.js',
+    './worker/color-space.js',
+    './worker/stretch.js',
+    './worker/shape-classifier.js',
+    './worker/morphology.js',
+    './worker/structural-filters.js',
+    './worker/png-writer.js',
     './manifest.json',
     './favicon.svg',
     './icon-192.png',

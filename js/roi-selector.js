@@ -1,0 +1,188 @@
+// =========================================================================
+// ArqueoStretch - js/roi-selector.js
+// Selección de zona (ROI)
+// =========================================================================
+import { el } from './dom.js';
+import { UIController } from './ui-controller.js';
+import { ZoomController } from './zoom-controller.js';
+import { TrainingMarker } from './training-marker.js';
+
+export const RoiSelector = {
+    drawMode: false, dragging: false, startContainerPoint: null, roi: null,
+
+    init() {
+        this.card = el('viewerCard');
+        this.overlay = el('roiOverlay');
+        this.modeBtn = el('roiSelectModeBtn');
+        this.clearBtn = el('roiClearBtn');
+        this.useCheck = el('useRoiCheck');
+
+        this.modeBtn.addEventListener('click', () => this.toggleDrawMode());
+        this.clearBtn.addEventListener('click', () => this.clear());
+        this.useCheck.addEventListener('change', () => UIController.dispatchProcessing());
+
+        this.card.addEventListener('mousedown', (e) => this.onDown(e));
+        this.card.addEventListener('mousemove', (e) => this.onMove(e));
+        window.addEventListener('mouseup', (e) => this.onUp(e));
+        this.card.addEventListener('touchstart', (e) => this.onDown(e), { passive: false });
+        this.card.addEventListener('touchmove', (e) => this.onMove(e), { passive: false });
+        this.card.addEventListener('touchend', (e) => this.onUp(e), { passive: false });
+    },
+
+    toggleDrawMode() {
+        if (!UIController.currentOriginalData) {
+            UIController.updateStatus("Carga primero una imagen para poder dibujar la selección.", "warn");
+            return;
+        }
+        ZoomController.reset();
+        this.drawMode = !this.drawMode;
+        if (this.drawMode && TrainingMarker.mode) TrainingMarker.setMode(null);
+        this.modeBtn.setAttribute('aria-pressed', String(this.drawMode));
+        this.modeBtn.classList.toggle('btn--primary', this.drawMode);
+        if (this.drawMode) {
+            UIController.updateStatus("Arrastra sobre la imagen para dibujar el recuadro.", "ok", { toast: true });
+        }
+    },
+
+    // silent = true al cargar una imagen nueva, para no lanzar un
+    // reprocesado innecesario antes de tiempo.
+    clear(silent) {
+        this.roi = null;
+        this.dragging = false;
+        this.drawMode = false;
+        this.overlay.classList.add('hidden');
+        this.useCheck.checked = false;
+        this.useCheck.disabled = true;
+        this.modeBtn.setAttribute('aria-pressed', 'false');
+        this.modeBtn.classList.remove('btn--primary');
+        if (!silent) UIController.dispatchProcessing();
+    },
+
+    getActiveRoi() {
+        return (this.useCheck && this.useCheck.checked && this.roi) ? this.roi : null;
+    },
+
+    /**
+     * Recupera una selección tras cambiar la resolución de trabajo. Las
+     * coordenadas están en píxeles de la previsualización, así que hay que
+     * escalarlas; si no, el recuadro apuntaría a otra parte de la foto.
+     */
+    restoreScaled(roi, escala, activa, imgW, imgH) {
+        const x = Math.round(roi.x * escala);
+        const y = Math.round(roi.y * escala);
+        const w = Math.round(roi.w * escala);
+        const h = Math.round(roi.h * escala);
+        if (w < 8 || h < 8) return;
+
+        this.roi = {
+            x: Math.max(0, Math.min(imgW - 1, x)),
+            y: Math.max(0, Math.min(imgH - 1, y)),
+            w: Math.min(w, imgW - x),
+            h: Math.min(h, imgH - y)
+        };
+        this.useCheck.disabled = false;
+        this.useCheck.checked = !!activa;
+        this.redrawOverlay(imgW, imgH);
+    },
+
+    // Camino inverso a toImageCoords: de coordenadas de imagen a la caja.
+    redrawOverlay(imgW, imgH) {
+        if (!this.roi) return;
+        const rect = this.card.getBoundingClientRect();
+        if (!rect.width || !rect.height || !imgW || !imgH) return;
+
+        const imgRatio = imgW / imgH, boxRatio = rect.width / rect.height;
+        let renderW, renderH, offsetX, offsetY;
+        if (imgRatio > boxRatio) {
+            renderW = rect.width; renderH = rect.width / imgRatio;
+            offsetX = 0; offsetY = (rect.height - renderH) / 2;
+        } else {
+            renderH = rect.height; renderW = rect.height * imgRatio;
+            offsetY = 0; offsetX = (rect.width - renderW) / 2;
+        }
+
+        this.overlay.style.left = (offsetX + this.roi.x / imgW * renderW) + 'px';
+        this.overlay.style.top = (offsetY + this.roi.y / imgH * renderH) + 'px';
+        this.overlay.style.width = (this.roi.w / imgW * renderW) + 'px';
+        this.overlay.style.height = (this.roi.h / imgH * renderH) + 'px';
+        this.overlay.classList.remove('hidden');
+    },
+
+    getImageElement() {
+        const canvas = el('canvasView');
+        return canvas.classList.contains('hidden') ? el('videoPreview') : canvas;
+    },
+
+    containerPoint(evt) {
+        const rect = this.card.getBoundingClientRect();
+        const point = (evt.touches && evt.touches[0]) || (evt.changedTouches && evt.changedTouches[0]) || evt;
+        return { x: point.clientX - rect.left, y: point.clientY - rect.top, rect };
+    },
+
+    toImageCoords(containerX, containerY, rect) {
+        const element = this.getImageElement();
+        const imgW = element.videoWidth || element.width;
+        const imgH = element.videoHeight || element.height;
+        if (!imgW || !imgH) return null;
+
+        const boxW = rect.width, boxH = rect.height;
+        const imgRatio = imgW / imgH, boxRatio = boxW / boxH;
+        let renderW, renderH, offsetX, offsetY;
+        if (imgRatio > boxRatio) {
+            renderW = boxW; renderH = boxW / imgRatio; offsetX = 0; offsetY = (boxH - renderH) / 2;
+        } else {
+            renderH = boxH; renderW = boxH * imgRatio; offsetY = 0; offsetX = (boxW - renderW) / 2;
+        }
+        const x = (containerX - offsetX) / renderW * imgW;
+        const y = (containerY - offsetY) / renderH * imgH;
+        return { x: Math.max(0, Math.min(imgW, x)), y: Math.max(0, Math.min(imgH, y)) };
+    },
+
+    onDown(evt) {
+        if (!this.drawMode || !UIController.currentOriginalData) return;
+        evt.preventDefault();
+        this.dragging = true;
+        this.startContainerPoint = this.containerPoint(evt);
+        this.overlay.classList.remove('hidden');
+        this.overlay.style.left = this.startContainerPoint.x + 'px';
+        this.overlay.style.top = this.startContainerPoint.y + 'px';
+        this.overlay.style.width = '0px';
+        this.overlay.style.height = '0px';
+    },
+
+    onMove(evt) {
+        if (!this.dragging) return;
+        evt.preventDefault();
+        const p = this.containerPoint(evt);
+        this.overlay.style.left = Math.min(this.startContainerPoint.x, p.x) + 'px';
+        this.overlay.style.top = Math.min(this.startContainerPoint.y, p.y) + 'px';
+        this.overlay.style.width = Math.abs(p.x - this.startContainerPoint.x) + 'px';
+        this.overlay.style.height = Math.abs(p.y - this.startContainerPoint.y) + 'px';
+    },
+
+    onUp(evt) {
+        if (!this.dragging) return;
+        this.dragging = false;
+        const p = this.containerPoint(evt);
+        const rect = p.rect;
+
+        const c0 = this.toImageCoords(Math.min(this.startContainerPoint.x, p.x), Math.min(this.startContainerPoint.y, p.y), rect);
+        const c1 = this.toImageCoords(Math.max(this.startContainerPoint.x, p.x), Math.max(this.startContainerPoint.y, p.y), rect);
+        if (!c0 || !c1) { this.overlay.classList.add('hidden'); return; }
+
+        const roiW = c1.x - c0.x, roiH = c1.y - c0.y;
+        if (roiW < 15 || roiH < 15) {
+            this.overlay.classList.add('hidden');
+            UIController.updateStatus("La selección es demasiado pequeña. Dibuja un recuadro más grande.", "warn");
+            return;
+        }
+
+        this.roi = { x: Math.round(c0.x), y: Math.round(c0.y), w: Math.round(roiW), h: Math.round(roiH) };
+        this.useCheck.disabled = false;
+        this.useCheck.checked = true;
+        this.drawMode = false;
+        this.modeBtn.setAttribute('aria-pressed', 'false');
+        this.modeBtn.classList.remove('btn--primary');
+        UIController.dispatchProcessing();
+    }
+};
