@@ -594,6 +594,64 @@ export const UIController = {
         el('uploadInput').addEventListener('change', handleFileUpload);
         el('uploadInputClean').addEventListener('change', handleFileUpload);
 
+        // Si el archivo se suelta fuera del visor, evita que el navegador
+        // navegue a él y abandone la app.
+        const isFileDrag = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+        window.addEventListener('dragover', (e) => { if (isFileDrag(e)) e.preventDefault(); });
+        window.addEventListener('drop', (e) => { if (isFileDrag(e)) e.preventDefault(); });
+
+        // --- Arrastrar y soltar una imagen sobre el visor ---
+        // Reutiliza el mismo camino que "Abrir imagen": valida, carga el
+        // bitmap y lo mete en el pipeline. Funciona igual en modo normal
+        // y en pantalla limpia, porque #viewerCard es el mismo elemento
+        // en los dos casos.
+        const dropTarget = el('viewerCard');
+        let dragDepth = 0; // cuenta entradas/salidas para ignorar el "dragleave" de los hijos
+
+        const fileFromDrag = (e) => {
+            const item = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+            return (item && item.type.startsWith('image/')) ? item : null;
+        };
+
+        dropTarget.addEventListener('dragenter', (e) => {
+            if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+            e.preventDefault();
+            dragDepth++;
+            dropTarget.classList.add('stage--drag-over');
+        });
+
+        dropTarget.addEventListener('dragover', (e) => {
+            if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+        });
+
+        dropTarget.addEventListener('dragleave', () => {
+            dragDepth = Math.max(0, dragDepth - 1);
+            if (dragDepth === 0) dropTarget.classList.remove('stage--drag-over');
+        });
+
+        dropTarget.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            dragDepth = 0;
+            dropTarget.classList.remove('stage--drag-over');
+
+            const file = fileFromDrag(e);
+            if (!file) {
+                this.updateStatus("Suelta un archivo de imagen (JPG, PNG…).", "warn");
+                return;
+            }
+
+            this.updateStatus("Abriendo", "busy");
+            try {
+                const { bitmap, telemetry } = await ImageLoader.processUploadedFile(file);
+                el('telSize').textContent = telemetry.size;
+                this.loadBitmapIntoPipeline(bitmap, file);
+            } catch (err) {
+                this.updateStatus(err.message, "error");
+            }
+        });
+
         el('captureBtn').addEventListener('click', async () => {
             const video = el('videoPreview');
 
