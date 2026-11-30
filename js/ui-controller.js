@@ -184,6 +184,7 @@ export const UIController = {
         TrainingMarker.init();
         this.setupEventListeners();
         this.switchUIMode(false);
+        this.applyPresetValues();
         this.offscreenCanvas = document.createElement('canvas');
 
         // La cámara ya no se enciende sola: al arrancar no hay nada que ver,
@@ -192,12 +193,8 @@ export const UIController = {
         this.updatePreviewReadout(0, 0);
 
         el('videoPreview').classList.add('hidden');
-        Toast.show("Abre una imagen o usa la cámara para empezar.", "info", 0);
         this.updateStatus("Listo", "ok");
 
-        if (window.innerWidth <= 600) {
-            document.body.classList.add('clean-screen');
-        }
     },
 
     showFatalError(title, detail) {
@@ -289,27 +286,19 @@ export const UIController = {
         this.isLabMode = toLab;
         document.body.classList.toggle('pro-mode-active', toLab);
 
-        const tabSimple = el('tabSimple');
-        const tabPro = el('tabProfesional');
         const manualBtn = el('toggleManualBtn');
         const manualPanel = el('manualPanel');
 
-        tabSimple.classList.toggle('active', !toLab);
-        tabPro.classList.toggle('active', toLab);
-        tabSimple.setAttribute('aria-selected', String(!toLab));
-        tabPro.setAttribute('aria-selected', String(toLab));
+        el('advancedToggle').setAttribute('aria-expanded', String(toLab));
 
         if (toLab) {
-            el('wrapperSimple').classList.add('hidden');
             manualBtn.classList.remove('hidden');
             el('filterSelect').value = this.currentAlgMode;
             if (this.currentProcessedData) HistogramController.draw(this.currentProcessedData);
         } else {
-            el('wrapperSimple').classList.remove('hidden');
             manualBtn.classList.add('hidden');
             manualPanel.classList.add('hidden');
             manualBtn.setAttribute('aria-expanded', 'false');
-            this.applyPresetValues();
         }
         this.updateInterfaceLabels();
     },
@@ -330,7 +319,6 @@ export const UIController = {
         el('appModeRealceBtn').setAttribute('aria-selected', String(!toExtraction));
         el('appModeExtractionBtn').setAttribute('aria-selected', String(toExtraction));
 
-        el('realceModeTabs').classList.toggle('hidden', toExtraction);
         el('realcePanelCol').classList.toggle('hidden', toExtraction);
         el('extractionPanelCol').classList.toggle('hidden', !toExtraction);
     },
@@ -488,8 +476,7 @@ export const UIController = {
     /* ---------------- Eventos ---------------- */
 
     setupEventListeners() {
-        el('tabSimple').addEventListener('click', () => this.switchUIMode(false));
-        el('tabProfesional').addEventListener('click', () => this.switchUIMode(true));
+        el('advancedToggle').addEventListener('click', () => this.switchUIMode(!this.isLabMode));
         el('appModeRealceBtn').addEventListener('click', () => this.switchAppMode(false));
         el('appModeExtractionBtn').addEventListener('click', () => this.switchAppMode(true));
         el('presetSelect').addEventListener('change', (e) => this.applyPresetValues(e.target.value));
