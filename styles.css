@@ -1651,3 +1651,36 @@ html body.clean-screen.pro-mode-active .pro-card,
 html body.clean-screen.pro-mode-active .pro-only {
     display: none !important;
 }
+
+/* Acceso a la foto y herramientas del visor */
+.photo-actions__buttons, .viewer-tools {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--s2);
+}
+.photo-actions p { display: none; }
+.photo-actions label:focus-within { outline: 2px solid currentColor; }
+.viewer-tools > .btn { width: auto; flex: 1; }
+.app:has(#videoPreview.hidden):has(#canvasView.hidden) .photo-actions {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(94%, 420px);
+    transform: translate(-50%, -50%);
+    text-align: center;
+}
+.app:has(#videoPreview.hidden):has(#canvasView.hidden) .photo-actions p {
+    display: block;
+    color: var(--chalk-2);
+    font-size: var(--t-xs);
+}
+body:not(.clean-screen) .stage-wrap:has(#videoPreview.hidden):has(#canvasView.hidden) { position: relative; }
+.app:has(#videoPreview.hidden):has(#canvasView.hidden) :is(.stage__zoom, .viewer-tools, .segmented, .app__panel-col, #resizer) { display: none; }
+.app:has(#videoPreview.hidden):has(#canvasView.hidden) .app__viewer-col { flex: 1; max-width: 100%; }
+body.clean-screen :is(.photo-actions,.viewer-tools) { display: none; }
+@media (min-width: 1080px) {
+    :root { --left-width: 68%; }
+    .app__panel-col { grid-template-columns: 1fr; }
+    .panel-group[data-column] { grid-column: 1; }
+}
