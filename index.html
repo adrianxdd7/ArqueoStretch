@@ -138,20 +138,10 @@
             <button class="segmented__btn" id="appModeExtractionBtn" role="tab" aria-selected="false" type="button">Extracción de figuras</button>
         </div>
 
-        <div class="segmented" role="tablist" aria-label="Modo de trabajo" id="realceModeTabs">
-            <button class="segmented__btn active" id="tabSimple" role="tab" aria-selected="true" type="button">Simple</button>
-            <button class="segmented__btn" id="tabProfesional" role="tab" aria-selected="false" type="button">Profesional</button>
-        </div>
-
-        <button class="btn btn--block" id="cleanScreenBtn" type="button">
-            <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
-            Pantalla limpia
-        </button>
-
         <div class="stage-wrap" id="imageWorkshopCard">
             <div class="stage" id="viewerCard">
                 <div class="stage__inner" id="viewportInner">
-                    <video id="videoPreview" autoplay playsinline muted aria-label="Vista previa en directo de la cámara"></video>
+                    <video class="hidden" id="videoPreview" autoplay playsinline muted aria-label="Vista previa en directo de la cámara"></video>
                     <canvas id="canvasView" class="hidden" role="img" aria-label="Imagen procesada"></canvas>
                     <canvas id="shapeOverlayCanvas" class="hidden" aria-hidden="true"></canvas>
                     <div class="stage__roi hidden" id="roiOverlay"></div>
@@ -174,6 +164,15 @@
                 </div>
             </div>
 
+            <div class="photo-actions"><div class="photo-actions__buttons"><label class="btn btn--primary" id="uploadLabel" for="uploadInput">
+                <svg class="icon icon--lg" aria-hidden="true"><use href="#i-image"/></svg>
+                Abrir imagen
+                <input type="file" id="uploadInput" accept="image/*" class="visually-hidden-input">
+            </label>
+<button class="btn" id="captureBtn" type="button">
+                <svg class="icon icon--lg" aria-hidden="true"><use href="#i-camera"/></svg>
+                <span id="captureBtnLabel">Usar la cámara</span>
+            </button></div><p>La foto se procesa en tu dispositivo.</p></div>
             <!-- La línea de datos del instrumento: estado y medidas junto a
                  la imagen que describen, no en un panel aparte -->
             <div class="readout" id="readout" data-kind="ok">
@@ -188,22 +187,18 @@
             <div class="splitter--v" id="resizerV" role="separator" aria-orientation="horizontal" aria-label="Ajustar la altura del visor" tabindex="0" aria-valuemin="120" aria-valuemax="2000"></div>
         </div>
 
-        <button class="btn btn-compare" id="holdViewBtn" type="button">
-            <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
-            Mantén pulsado para comparar con el original
+        <div class="viewer-tools">
+        <button class="btn btn--block" id="cleanScreenBtn" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
+            Pantalla limpia
         </button>
 
-        <div class="btn-group">
-            <button class="btn btn--primary" id="captureBtn" type="button">
-                <svg class="icon icon--lg" aria-hidden="true"><use href="#i-camera"/></svg>
-                <span id="captureBtnLabel">Usar la cámara</span>
-            </button>
-            <label class="btn" id="uploadLabel" for="uploadInput">
-                <svg class="icon icon--lg" aria-hidden="true"><use href="#i-image"/></svg>
-                Abrir imagen
-                <input type="file" id="uploadInput" accept="image/*" class="visually-hidden-input">
-            </label>
+        <button class="btn btn-compare" id="holdViewBtn" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>
+            Mantén pulsado para ver el original
+        </button>
         </div>
+
     </div>
 
     <div class="splitter" id="resizer" role="separator" aria-orientation="vertical" aria-label="Ajustar el reparto de ancho" tabindex="0" aria-valuemin="25" aria-valuemax="75"></div>
@@ -216,11 +211,19 @@
 
             <section class="panel" id="wrapperSimple">
                 <div class="panel__head">
-                    <span class="eyebrow">Pigmento buscado</span>
+                    <span class="eyebrow">¿Qué quieres resaltar?</span>
                 </div>
-                <p class="field__hint">Cada muestra corresponde a la familia de color a la que se ajusta el realce.</p>
 
                 <div class="pigments" id="presetButtonGrid" role="group" aria-label="Presets por pigmento"></div>
+
+                <div class="slider-block">
+                    <div class="slider-block__head">
+                        <label class="field__label" id="labelIntensity" for="intensitySlider">Intensidad</label>
+                        <span class="slider-block__value" id="valIntensity">30 %</span>
+                    </div>
+                    <input class="range" type="range" id="intensitySlider" min="0" max="100" step="1" value="30">
+                    <p class="field__hint" id="pcaHelpText">Cuánto se amplifican las diferencias cromáticas encontradas.</p>
+                </div>
 
                 <!-- Mismo dato que el grid de arriba, en forma de <select>: en
                      escritorio es un acceso rápido por teclado (escribir la
@@ -245,6 +248,7 @@
                 </div>
             </section>
 
+            <button class="btn" id="advancedToggle" aria-controls="proCardProcessing previewPanel histogramUI" aria-expanded="false" type="button">Ajustes avanzados</button>
             <section class="panel pro-card" id="proCardProcessing">
                 <div class="panel__head">
                     <span class="eyebrow">Procesado</span>
@@ -266,15 +270,6 @@
                         <option value="dog">Diferencia de gaussianas (microrrelieve)</option>
                         <option value="unsharp_mask">Máscara de enfoque (microtextura)</option>
                     </select>
-                </div>
-
-                <div class="slider-block">
-                    <div class="slider-block__head">
-                        <label class="field__label" id="labelIntensity" for="intensitySlider">Intensidad</label>
-                        <span class="slider-block__value" id="valIntensity">30 %</span>
-                    </div>
-                    <input class="range" type="range" id="intensitySlider" min="0" max="100" step="1" value="30">
-                    <p class="field__hint" id="pcaHelpText">Cuánto se amplifican las diferencias cromáticas encontradas.</p>
                 </div>
 
                 <hr class="divider">
@@ -320,7 +315,7 @@
                 </div>
             </section>
 
-            <section class="panel" id="previewPanel">
+            <section class="panel pro-card" id="previewPanel">
                 <div class="panel__head">
                     <span class="eyebrow">Vista previa</span>
                     <span class="mono" id="previewActual" style="font-size:var(--t-label);color:var(--chalk-3)">—</span>
