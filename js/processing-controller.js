@@ -4,7 +4,6 @@
 // =========================================================================
 import { UIController } from './ui-controller.js';
 import { WebGL2Pipeline } from './webgl-pipeline.js';
-import { HistogramController } from './histogram-controller.js';
 import { ShapeExtractor } from './shape-extractor.js';
 import { Toast } from './toast.js';
 
@@ -58,7 +57,6 @@ export const ProcessingController = {
             UIController.currentProcessedData = originalData;
             WebGL2Pipeline.invalidateTexture();
             UIController.requestWebGLRender();
-            if (UIController.isLabMode) HistogramController.draw(UIController.currentProcessedData);
             UIController.updateStatus("Listo", "ok");
             return;
         }
@@ -175,7 +173,6 @@ export const ProcessingController = {
 
         if (!UIController.isHoldingOriginal) {
             UIController.requestWebGLRender();
-            if (UIController.isLabMode) HistogramController.draw(UIController.currentProcessedData);
         }
 
         runPending();

@@ -13,7 +13,7 @@ import { initStudio } from './js/studio.js';
 
 window.addEventListener('DOMContentLoaded', () => {
     UIController.init();
-    if (UIController.offscreenCanvas && location.hash !== '#clasica') initStudio();
+    if (UIController.offscreenCanvas) initStudio();
 
     // Funcionamiento sin conexión: imprescindible para trabajo de campo en
     // cuevas y abrigos, donde no hay cobertura.

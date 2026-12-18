@@ -42,7 +42,8 @@ export const UIController = {
         baja:        1200000,
         equilibrada: 2500000,
         alta:        5000000,
-        maxima:      12000000
+        maxima:      12000000,
+        native:      32000000
     },
 
     /**
@@ -59,7 +60,7 @@ export const UIController = {
         const esTactil = window.matchMedia('(pointer: coarse)').matches;
 
         if (!esTactil) {
-            return (nucleos >= 8 || memoria >= 8) ? 'alta' : 'equilibrada';
+            return (memoria && memoria < 4) ? 'alta' : 'native';
         }
 
         // Safari no expone deviceMemory, así que en iPhone hay que juzgar por
@@ -84,18 +85,17 @@ export const UIController = {
     /**
      * RESOLUCIÓN DE TRABAJO
      *
-     * Lo que se ve en pantalla es una previsualización: la pantalla no tiene
-     * más de dos o tres millones de píxeles, así que procesar más para
-     * mostrarlo no aporta nada y sí gasta memoria y tiempo.
-     *
-     * Esto NO limita la calidad. Al exportar, las constantes calculadas
+     * Conservar el original permite inspección 1:1 en escritorio.
+     * En equipos táctiles prima la respuesta del visor.
+     * Al exportar, las constantes calculadas
      * aquí se aplican al archivo original a resolución completa, por bandas,
      * dentro del worker. Es como trabaja Lightroom: la vista y el
      * histograma salen de una previsualización, y la exportación aplica las
      * matemáticas al archivo original.
      */
     get PREVIEW_MAX_PIXELS() {
-        return this.QUALITY_LEVELS[this.getPreviewQuality()];
+        const pixels = this.QUALITY_LEVELS[this.getPreviewQuality()];
+        return matchMedia('(pointer: coarse)').matches ? Math.min(pixels, 12000000) : pixels;
     },
 
     // La intensidad se guarda como valor efectivo del algoritmo (igual que en
@@ -189,6 +189,9 @@ export const UIController = {
 
         // La cámara ya no se enciende sola: al arrancar no hay nada que ver,
         // así que se explica qué hacer.
+        if (matchMedia('(pointer: coarse)').matches) {
+            el('previewQuality').querySelector('[value=native]').textContent = 'Original · hasta 12 Mpx';
+        }
         el('previewQuality').value = this.getPreviewQuality();
         this.updatePreviewReadout(0, 0);
 
@@ -196,9 +199,7 @@ export const UIController = {
         Toast.show("Abre una imagen o usa la cámara para empezar.", "info", 0);
         this.updateStatus("Listo", "ok");
 
-        if (window.innerWidth <= 600) {
-            document.body.classList.add('clean-screen');
-        }
+
     },
 
     showFatalError(title, detail) {
@@ -308,7 +309,7 @@ export const UIController = {
             el('wrapperSimple').classList.add('hidden');
             manualBtn.classList.remove('hidden');
             el('filterSelect').value = this.currentAlgMode;
-            if (this.currentProcessedData) HistogramController.draw(this.currentProcessedData);
+            if (this.currentProcessedData) HistogramController.schedule();
         } else {
             el('wrapperSimple').classList.remove('hidden');
             manualBtn.classList.add('hidden');
@@ -669,7 +670,9 @@ export const UIController = {
                 // El botón dice lo que hace en cada momento, en vez de pedir
                 // al usuario que recuerde que el primer toque no captura.
                 el('captureBtnLabel').textContent = 'Capturar';
-                Toast.show("Cámara activa. Pulsa Capturar cuando lo tengas encuadrado.", "ok", 5000);
+                Toast.show(document.body.classList.contains('studio')
+                    ? "Elige un filtro para probar el realce en vivo (beta)."
+                    : "Cámara activa. Pulsa Capturar cuando lo tengas encuadrado.", "ok", 3500);
                 return;
             }
 
@@ -850,6 +853,7 @@ export const UIController = {
         let w = srcW, h = srcH;
         let esPrevia = false;
         const objetivo = this.PREVIEW_MAX_PIXELS;
+        // La descarga siempre recorre la fuente original.
 
         if (w * h > objetivo) {
             const factor = Math.sqrt(objetivo / (w * h));
@@ -876,7 +880,21 @@ export const UIController = {
         this.currentConstants = null;
         this.isHoldingOriginal = false;
         ShapeExtractor.reset();
-        TrainingMarker.reset();
+        const previous = this.reloadingSameImage && this.currentOriginalData;
+        if (!previous) TrainingMarker.reset();
+        else {
+            // Pasar a 1:1 conserva las zonas de entrenamiento dibujadas a mano.
+            TrainingMarker.setMode(null);
+            const sx = w / previous.width, sy = h / previous.height;
+            for (const regions of Object.values(TrainingMarker.regions)) {
+                for (const region of regions) {
+                    region.x = Math.min(w - 1, Math.round(region.x * sx));
+                    region.y = Math.min(h - 1, Math.round(region.y * sy));
+                    region.w = Math.min(w - region.x, Math.max(1, Math.round(region.w * sx)));
+                    region.h = Math.min(h - region.y, Math.max(1, Math.round(region.h * sy)));
+                }
+            }
+        }
 
         // Al recargar la MISMA imagen con otra resolución de trabajo, la
         // selección sigue siendo válida: solo hay que reescalar sus
@@ -931,6 +949,7 @@ export const UIController = {
             RoiSelector.restoreScaled(roiPrevio.roi, roiPrevio.escala, roiPrevio.activa, w, h);
         }
 
+        if (previous) TrainingMarker.redraw();
         this.updatePreviewReadout(w, h);
         window.dispatchEvent(new Event('as:photo'));
 
@@ -1002,6 +1021,7 @@ export const UIController = {
         if (!this.currentProcessedData || this.isHoldingOriginal) return;
         const p = this.getRenderParams();
         WebGL2Pipeline.render(this.currentProcessedData, p.glFilterMode, p.levels, p.filterAmount);
+        HistogramController.schedule();
     },
 
     // Dibuja el resultado procesado ignorando el estado de "ver original".

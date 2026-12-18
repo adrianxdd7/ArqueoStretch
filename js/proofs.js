@@ -93,6 +93,7 @@ export function followActive() {
 }
 
 export function scheduleProofs() {
+    if (!document.body.classList.contains('studio')) return;
     const key = ui.getActiveFilter();
     for (const [id, button] of buttons) button.setAttribute('aria-pressed', String(id === key));
     if (key !== lastKey) {

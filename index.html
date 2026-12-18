@@ -104,9 +104,6 @@
         <symbol id="i-github" viewBox="0 0 16 16">
             <path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
         </symbol>
-        <symbol id="i-deer" viewBox="0 0 48 48">
-            <path stroke-width="2.15" d="M4 23l4 4 15-1 6-5 3-9 5 1 7 6-3 2-6-2-4 12-4 2 4 11m-8-12-2 12M9 29l-4 8-1 7m10-15-2 8 3 7M7 27l1 5 16 1m7-19-9-3-7-8m10 9-9 1-5-3m18 3-3-7V2m1 6 6-5m1 10 5-7m-2 3 6-1"/>
-        </symbol>
         <symbol id="i-layout" viewBox="0 0 16 16"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="M10 2v12M2 6h8"/></symbol>
         <symbol id="i-split" viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="10" rx="2"/><path d="M8 1v14"/></symbol>
         <symbol id="i-lens" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10 10l4.3 4.3"/></symbol>
@@ -128,10 +125,11 @@
 
         <header class="masthead">
             <div>
-                <h1 class="masthead__title">ArqueoStretch</h1>
+                <h1 class="masthead__title"><img src="favicon.svg" alt="" width="34" height="34">ArqueoStretch</h1>
                 <p class="masthead__sub">Realce de pigmento y microrrelieve en fotografía de arte rupestre</p>
             </div>
             <div class="masthead__meta">
+                <button id="returnStudio" type="button" class="btn btn--sm">Volver a la nueva interfaz</button>
                 <span class="version" id="versionLabel">v0.8</span>
                 <a class="repo-link" href="https://github.com/adrianxdd7/ArqueoStretch" target="_blank" rel="noopener noreferrer">
                     <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
@@ -150,7 +148,7 @@
             <button class="segmented__btn" id="tabProfesional" role="tab" aria-selected="false" type="button">Profesional</button>
         </div>
 
-        <button class="btn btn--block" id="cleanScreenBtn" type="button">
+        <button class="btn btn--block" aria-label="Pantalla limpia" title="Pantalla limpia" id="cleanScreenBtn" type="button">
             <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
             Pantalla limpia
         </button>
@@ -338,11 +336,12 @@
                         <option value="baja">Rápida — 1,2 Mpx</option>
                         <option value="equilibrada">Equilibrada — 2,5 Mpx</option>
                         <option value="alta">Alta — 5 Mpx</option>
-                        <option value="maxima">Máxima — 12 Mpx</option>
+                        <option value="maxima">Alta ampliada — 12 Mpx</option>
+                        <option value="native">Original · hasta 32 Mpx</option>
                     </select>
                     <p class="field__hint" id="previewQualityHint">
-                        Solo afecta a lo que ves y a la velocidad de los controles. La exportación
-                        en PNG usa siempre el original completo.
+                        La vista original depende del límite de la tarjeta gráfica. Las vistas reducidas
+                        pueden cambiar la estimación del realce. El PNG se calcula sobre la foto completa.
                     </p>
                 </div>
             </section>
@@ -350,7 +349,9 @@
             <section class="panel pro-card" id="histogramUI">
                 <div class="panel__head">
                     <span class="eyebrow">Luminancia</span>
+                    <small>Muestra del visor</small>
                 </div>
+                <p class="field__hint">La media indica el brillo de la imagen. σ mide cuánto varía ese brillo. Mín. y máx. van de negro (0) a blanco (255).</p>
                 <canvas class="histogram" id="histogramCanvas" role="img" aria-label="Histograma de luminancia de la imagen procesada"></canvas>
                 <div class="stats">
                     <div class="stat"><span class="stat__key">MEDIA</span><span class="stat__val" id="lblMean">—</span></div>
@@ -765,7 +766,7 @@
     <main id="studio" aria-label="ArqueoStretch">
         <header class="studio-top">
             <div class="top-group">
-                <div class="wordmark"><svg class="icon" aria-hidden="true"><use href="#i-deer"/></svg><span>ArqueoStretch</span></div>
+                <div class="wordmark"><img alt="" src="favicon.svg"><span>ArqueoStretch</span></div>
                 <div id="sources"></div>
             </div>
             <nav id="views" class="glass" aria-label="Vista">
@@ -774,6 +775,7 @@
                 <button data-view="trace" title="Calco experimental">Calco <small>Beta</small></button>
             </nav>
             <div class="top-group">
+                <button class="tool" id="reference" aria-label="Referencia de filtros" title="Referencia de filtros"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>Referencia</span></button>
                 <button class="tool" id="customize" aria-label="Personalizar interfaz" title="Personalizar interfaz"><svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg></button>
                 <button class="tool primary" id="download" aria-label="Exportar"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Exportar</span></button>
             </div>
@@ -782,7 +784,7 @@
             <div class="photo-col">
                 <div id="scene">
                     <div class="welcome">
-                        <div class="stamp"><svg class="icon" aria-hidden="true"><use href="#i-deer"/></svg></div>
+                        <div class="stamp"><img alt="" src="favicon.svg"></div>
                         <h1>ArqueoStretch</h1>
                         <p>Realce de pigmentos y grabados en arte rupestre</p>
                         <div class="open-actions">
@@ -791,7 +793,9 @@
                         </div>
                         <small>Procesamiento local · Tus fotos se quedan en tu dispositivo</small>
                     </div>
+                    <canvas id="liveCanvas" hidden></canvas>
                     <div id="cameraActions" class="glass">
+                        <select id="liveFilter" aria-label="Filtro de cámara en vivo" title="Realce en vivo · Experimental"><option value="">Original</option></select>
                         <button class="tool" id="stopCamera">Cancelar</button>
                         <button class="tool primary" id="snap"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Capturar</button>
                     </div>
@@ -802,6 +806,7 @@
                 </div>
                 <div id="tools">
                     <div id="zoomSlot"></div>
+                    <button class="tool" id="pixelView" aria-label="Un píxel de la foto por píxel de pantalla" title="Ver píxeles originales">1:1</button>
                     <div class="glass" id="actions">
                         <button class="tool" id="divide"><svg class="icon" aria-hidden="true"><use href="#i-split"/></svg>Dividir</button>
                         <button class="tool" id="loupe"><svg class="icon" aria-hidden="true"><use href="#i-lens"/></svg>Lupa</button>
@@ -813,8 +818,9 @@
                     <button class="tool" id="adjust"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Ajustes</button>
                 </div>
             </div>
+            <div id="railHandle" role="separator" aria-label="Ancho del panel de filtros" aria-orientation="vertical" aria-controls="rail" tabindex="0" title="Arrastra para cambiar el ancho. Doble clic para restablecer."></div>
             <aside id="rail" class="glass">
-                <div class="filter-head"><strong>Filtros</strong><button class="tool" id="panelAdjust"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Ajustes</button></div>
+                <div class="filter-head"><strong>Filtros</strong><button class="tool" id="fitProofs" title="Encajar las doce miniaturas">Encajar 12</button><button class="tool" id="panelAdjust"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Ajustes</button></div>
                 <div id="proofs" aria-label="Vista aproximada de cada filtro"></div>
                 <div id="power"></div>
                 <button class="tool" id="region"><svg class="icon" aria-hidden="true"><use href="#i-crop"/></svg>Zona de cálculo</button>
@@ -832,13 +838,14 @@
                         <select class="select" id="side"><option value="right">Derecha</option><option value="left">Izquierda</option><option value="bottom">Abajo</option></select>
                     </div>
                     <div class="field"><label for="size" class="field__label">Tamaño de las miniaturas</label>
-                        <select class="select" id="size"><option value="standard">Normal</option><option value="large">Grande</option></select>
+                        <select class="select" id="size"><option value="fit">Encajar los 12 filtros</option><option value="standard">Normal</option><option value="large">Grande</option></select>
                     </div>
                     <label class="check"><input id="names" type="checkbox" checked>Mostrar descripciones de los filtros</label>
                     <label class="check"><input id="opaque" type="checkbox">Reducir transparencias</label>
                     <button class="tool" id="resetLook">Restablecer apariencia</button>
                     <a href="#clasica" id="classic">Volver a la interfaz clásica</a>
                 </div>
+                <div id="referenceSlot"></div>
                 <div id="adjustments"></div>
                 <div id="downloadSlot"></div>
             </div>

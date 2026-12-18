@@ -19,6 +19,7 @@ const ASSETS = [
     './app.js',
     './studio.css',
     './js/studio.js',
+    './js/refine.js',
     './js/proofs.js',
     './worker/proofs.js',
     './js/dom.js',

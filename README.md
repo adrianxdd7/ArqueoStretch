@@ -54,8 +54,10 @@ modo avión. Cuando vuelvas a tener conexión, se actualiza sola.
 2. En **Realce**, elige una de las doce miniaturas calculadas en tu dispositivo.
    En móvil, desliza la tira de filtros y pellizca la foto para ampliar.
    Un doble toque amplía o devuelve la foto a su encuadre inicial.
-3. Ajusta la intensidad. En **Ajustes** puedes seleccionar una zona de cálculo,
-   consultar el histograma, cambiar niveles y recuperar configuraciones.
+3. Ajusta la intensidad. **Zona de cálculo** permite dibujar un recuadro que
+   desaparece al soltar. El cálculo sigue usando esa zona hasta pulsar
+   **Quitar zona**. En móvil está en **Ajustes**. En escritorio, **Ajustes**
+   abre un panel lateral con niveles, histograma y configuraciones.
 4. Mantén pulsado **Original** o usa **Dividir** para arrastrar la separación
    entre original y realce. Con ratón en escritorio, **Lupa** revela el filtro
    bajo el cursor sin cambiar la zona de cálculo.
@@ -65,6 +67,11 @@ modo avión. Cuando vuelvas a tener conexión, se actualiza sola.
 6. **Exportar** guarda el realce, el original o ambos. El mosaico es solo de
    consulta. **Calco** sigue siendo experimental y tiene su propia exportación.
 
+La cámara permite ensayar en directo un filtro en el dispositivo. Esta opción
+experimental procesa fotogramas de hasta 512 píxeles por lado. Al capturar,
+se guarda el fotograma original del vídeo y se vuelve a calcular el realce.
+El detalle depende de la resolución de vídeo disponible.
+
 Las miniaturas y los mosaicos usan copias reducidas. Pueden diferir del visor,
 especialmente con texturas finas o selecciones pequeñas. Revisa siempre el
 resultado en Realce antes de guardarlo.
@@ -73,7 +80,11 @@ En **Personalizar** puedes cambiar el tamaño de las muestras, ocultar sus
 descripciones y reducir transparencias. En escritorio también puedes mover el
 panel a la izquierda, a la derecha o abajo. Las preferencias se guardan en
 este navegador. Para probar el diseño anterior, selecciona **Volver a la
-interfaz clásica**. La dirección normal abre el nuevo diseño.
+interfaz clásica**. Para regresar con la misma foto, pulsa **Volver a la nueva interfaz**.
+
+Arrastra el separador lateral para cambiar el ancho del panel de filtros.
+Un doble clic recupera el ancho inicial. **Encajar 12** distribuye los doce
+filtros en la superficie disponible. **Referencia** explica cada filtro.
 
 ## Qué algoritmo elegir
 
@@ -98,10 +109,10 @@ interfaz clásica**. La dirección normal abre el nuevo diseño.
 
 Hay dos resoluciones distintas, y entender la diferencia evita malentendidos.
 
-**Lo que ves en pantalla es una previsualización.** Tu pantalla no tiene más de
-dos o tres millones de píxeles, así que procesar más para mostrarlo no aporta
-nada y sí gasta memoria y batería. El indicador bajo la imagen muestra la
-resolución del **original**.
+En escritorio, **1:1** carga la resolución original si cabe y muestra cada
+píxel de la fotografía en un píxel físico de pantalla. Vuelve a pulsar para
+encuadrar. El porcentaje de zoom habitual toma como referencia la foto
+encajada en el visor. **Vista previa** indica la resolución de trabajo.
 
 **Al exportar en PNG se usa el archivo original entero**, a resolución completa.
 El procesamiento por bandas reduce la memoria de trabajo. El tamaño máximo
@@ -114,7 +125,8 @@ En el panel **Vista previa** puedes elegir la resolución de trabajo:
 | Rápida | 1,2 Mpx | Móviles antiguos, o cuando los controles van lentos |
 | Equilibrada | 2,5 Mpx | Por defecto en la mayoría de móviles |
 | Alta | 5 Mpx | Ordenador, o móvil potente |
-| Máxima | 12 Mpx | Ordenador con memoria de sobra |
+| Alta ampliada | 12 Mpx | Limitar el consumo de memoria |
+| Original | Hasta 32 Mpx | Inspección en escritorio, según el límite de la GPU. Hasta 12 Mpx en dispositivos táctiles |
 
 La aplicación elige un valor razonable la primera vez según tu dispositivo, y
 recuerda el que pongas tú. **No afecta a la calidad de lo que exportas**, solo a
@@ -200,7 +212,7 @@ estáticos: se editan y ya está. No hay `npm install` ni `build`.
 |---|---|
 | `index.html` | Estructura de la página y el juego de iconos SVG |
 | `styles.css` | Todos los estilos, con las variables de diseño al principio |
-| `studio.css`, `js/studio.js` | Distribución adaptable, paneles, división y lupa |
+| `studio.css`, `js/studio.js`, `js/refine.js` | Distribución adaptable, paneles, división y lupa |
 | `js/proofs.js`, `worker/proofs.js` | Miniaturas, mosaico sincronizado y cálculo de vistas reducidas |
 | `version.js` | Fuente única de `APP_VERSION`. La leen `app.js` y `sw.js` |
 | `app.js` | Punto de entrada (`<script type="module">`): arranca `UIController` y registra el service worker. La interfaz vive en `js/` |
@@ -338,9 +350,8 @@ Si vas a tocar el aspecto, estas reglas están ahí por un motivo:
   percepción del pigmento que se está analizando. Es la razón por la que
   Lightroom y Capture One son grises. El color solo aparece donde el color es un
   dato: las muestras de pigmento de los presets.
-- **El acento es cian, no ocre.** Un acento ocre competiría con los rojos de la
-  propia roca. El cian es el color característico de una imagen estirada por
-  descorrelación y da el máximo contraste frente al pigmento.
+- **El color de acento procede del icono original** (`#B02A2A`). La superficie
+  de la foto conserva un fondo neutro.
 - **La imagen no lleva marco.** Ni borde, ni sombra, ni esquinas redondeadas.
 - **Mayúsculas y espaciado de letras: solo en la familia monoespaciada**, que es
   la de etiquetas y lecturas numéricas.

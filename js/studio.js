@@ -5,6 +5,8 @@ import { TrainingMarker as training } from './training-marker.js';
 import { ZoomController as zoom } from './zoom-controller.js';
 import { CameraController as camera } from './camera-controller.js';
 import { Toast } from './toast.js';
+import { HistogramController } from './histogram-controller.js';
+import { bindLayout, mountControls, bindCameraPreview, visibleImage, bindPixelView } from './refine.js';
 import { initProofs, scheduleProofs, followActive } from './proofs.js';
 
 const body = document.body;
@@ -20,34 +22,27 @@ export function initStudio() {
     Toast.hide();
     body.append(el('studioTemplate').content.cloneNode(true));
     el('mainContainer').hidden = true;
-    el('scene').prepend(el('viewerCard'));
-    ui.offscreenCanvas.id = 'originalPhoto';
-    el('canvasView').before(ui.offscreenCanvas);
     const comparison = document.createElement('div');
     comparison.id = 'comparison';
     el('viewerCard').append(comparison);
-    el('zoomSlot').append(document.querySelector('.stage__zoom'));
-    el('actions').prepend(el('holdViewBtn'));
+    ui.offscreenCanvas.id = 'originalPhoto';
+    el('canvasView').before(ui.offscreenCanvas);
     el('holdViewBtn').lastChild.textContent = 'Original';
     el('holdViewBtn').title = 'Mantén pulsado para ver el original';
-    el('sources').append(el('uploadLabel'), el('captureBtn'));
     el('uploadLabel').querySelector('svg').nextSibling.textContent = ' Abrir';
     el('uploadLabel').title = 'Abrir fotografía';
     el('captureBtn').title = 'Usar la cámara';
     el('captureBtn').setAttribute('aria-label', 'Usar la cámara');
     el('uploadInput').setAttribute('aria-label', 'Abrir fotografía');
-    el('traceSlot').append(el('shapeExtractCard'));
-    el('power').append(el('intensitySlider').closest('.slider-block'));
-    el('downloadSlot').append(el('exportZone'));
-    el('adjustments').append(el('proCardProcessing'), el('histogramUI'), el('previewPanel'),
-        el('configLibraryCard'), el('toggleManualBtn').closest('.panel'), el('readout'));
-    // Los mensajes de error deben seguir siendo visibles con un panel abierto.
-    el('studio').append(el('viewerToast'));
+    mountControls(setView, closePanel);
     initProofs();
     setupAppearance();
     setupPanels();
     setupInspection();
     setupCamera();
+    bindLayout();
+    bindCameraPreview();
+    bindPixelView();
     // En móvil el gesto de pellizco permite ampliar sin abrir el panel.
     // Dos toques restablecen el encuadre sin cambiar el filtro.
     let lastTap = 0;
@@ -64,12 +59,18 @@ export function initStudio() {
     for (const button of el('countButtons').children) button.onclick = () => setCount(button.dataset.count);
     setCount('2');
     setView('edit');
+    if (location.hash === '#clasica') el('classic').click();
     window.addEventListener('as:photo', () => {
         body.classList.add('has-photo');
         body.classList.remove('show-original');
+        if (!body.classList.contains('studio')) return;
         if (!ui.reloadingSameImage) setView('edit');
-        closePanel();
         renderCamera();
+    });
+    window.addEventListener('as:roi', () => {
+        pressed(el('region'), roi.drawMode || !!roi.getActiveRoi());
+        el('region').lastChild.textContent = roi.drawMode ? 'Cancelar selección' :
+            roi.getActiveRoi() ? 'Quitar zona' : 'Zona de cálculo';
     });
     window.addEventListener('as:filter', () => {
         el('region').disabled = ['dog', 'unsharp_mask'].includes(ui.getActiveFilter());
@@ -136,7 +137,8 @@ function setupCamera() {
 function renderCamera() {
     body.classList.toggle('camera-on', camera.isActive);
     if (camera.isActive) {
-        setView('edit');
+        if (body.classList.contains('studio')) setView('edit');
+        el('videoPreview').play().catch(() => {});
         zoom.reset();
     }
 }
@@ -146,20 +148,41 @@ function openPanel(id, title) {
     returnFocus = document.activeElement;
     for (const panel of document.querySelectorAll('.sheet-content > div')) panel.hidden = panel.id !== id;
     el('sheetTitle').textContent = title;
-    el('sheet').hidden = el('shade').hidden = false;
+    const dock = id === 'adjustments' && matchMedia('(min-width:861px) and (min-height:526px)').matches;
+    body.classList.toggle('docked', dock);
+    if (dock) el('adjustments').prepend(el('power'));
+    const sheet = el('sheet');
+    (dock ? document.querySelector('.workspace') : el('studio')).append(sheet);
+    sheet.hidden = false;
+    el('shade').hidden = dock;
+    if (id === 'adjustments') requestAnimationFrame(() => HistogramController.schedule());
     document.querySelector('.sheet-content').scrollTop = 0;
-    for (const item of document.querySelectorAll('.studio-top, .workspace')) item.inert = true;
+    for (const item of document.querySelectorAll('.studio-top, .workspace')) item.inert = !dock;
     el('closeSheet').focus();
 }
 
 function closePanel() {
     if (el('sheet').hidden) return;
     el('sheet').hidden = el('shade').hidden = true;
+    el('manualPanel').classList.add('hidden');
+    if (body.classList.contains('docked')) el('region').before(el('power'));
+    body.classList.remove('docked');
+    el('studio').append(el('sheet'));
     for (const item of document.querySelectorAll('.studio-top, .workspace')) item.inert = false;
     returnFocus?.focus({ preventScroll: true });
 }
 
 function setupPanels() {
+    matchMedia('(min-width:861px) and (min-height:526px)').addEventListener('change', () => {
+        if (!el('sheet').hidden && !el('adjustments').hidden) closePanel();
+    });
+    el('reference').onclick = () => {
+        openPanel('referenceSlot', 'Referencia de filtros');
+        el('manualPanel').classList.remove('hidden');
+    };
+    el('closeManualBtn').addEventListener('click', () => {
+        if (body.classList.contains('studio')) closePanel();
+    });
     el('customize').onclick = () => openPanel('appearance', 'Personalizar');
     el('adjust').onclick = el('panelAdjust').onclick = () => openPanel('adjustments', 'Ajustes de realce');
     el('download').onclick = () => openPanel('downloadSlot', 'Exportar realce');
@@ -173,13 +196,8 @@ function setupPanels() {
         if (roi.getActiveRoi() && !roi.drawMode) roi.clear();
         else el('roiSelectModeBtn').click();
     };
-    el('focusMode').onclick = () => body.classList.add('focused');
+    el('focusMode').onclick = () => { closePanel(); body.classList.add('focused'); };
     el('leaveFocus').onclick = () => body.classList.remove('focused');
-    el('classic').onclick = e => {
-        e.preventDefault();
-        location.hash = 'clasica';
-        location.reload();
-    };
 }
 
 function setupAppearance() {
@@ -191,18 +209,23 @@ function setupAppearance() {
         };
         body.dataset.side = side;
         body.dataset.size = size;
+        pressed(el('fitProofs'), size === 'fit');
         body.classList.toggle('brief', !names);
         body.classList.toggle('opaque', opaque);
-        try { localStorage.setItem(key, JSON.stringify({ side, size, names, opaque })); } catch {}
+        try { localStorage.setItem(key, JSON.stringify({ side, size, names, opaque, version: 2 })); } catch {}
     };
     function restore(prefs = {}) {
         el('side').value = ['left', 'bottom'].includes(prefs.side) ? prefs.side : 'right';
-        el('size').value = prefs.size === 'large' ? 'large' : 'standard';
+        el('size').value = prefs.size === 'large' || (prefs.version === 2 && prefs.size === 'standard') ? prefs.size : 'fit';
         el('names').checked = prefs.names !== false;
         el('opaque').checked = !!prefs.opaque;
         apply();
     }
     try { restore(JSON.parse(localStorage.getItem(key)) || {}); } catch { restore(); }
+    el('fitProofs').onclick = () => {
+        el('size').value = el('size').value === 'fit' ? 'standard' : 'fit';
+        apply();
+    };
     el('appearance').onchange = apply;
     el('resetLook').onclick = () => restore();
 }
@@ -227,8 +250,12 @@ function updateClip() {
             left: lensX * 100 + '%', top: lensY * 100 + '%', width: radius * 2 + 'px', height: radius * 2 + 'px'
         });
     } else if (mode === 'split') {
-        canvas.style.clipPath = `inset(0 0 0 ${x(split)}px)`;
-        el('divider').style.left = split * 100 + '%';
+        const image = visibleImage();
+        const cut = image.left + split * image.width;
+        canvas.style.clipPath = `inset(0 0 0 ${x(cut / width)}px)`;
+        Object.assign(el('divider').style, {
+            left: cut + 'px', top: image.top + 'px', height: image.height + 'px'
+        });
         el('divider').setAttribute('aria-valuenow', Math.round(split * 100));
     } else canvas.style.clipPath = '';
 }
@@ -255,7 +282,8 @@ function setupInspection() {
     const move = e => {
         if (!handle.hasPointerCapture(e.pointerId)) return;
         const box = el('viewerCard').getBoundingClientRect();
-        split = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width));
+        const image = visibleImage();
+        if (image.width) split = Math.max(0, Math.min(1, (e.clientX - box.left - image.left) / image.width));
         updateClip();
     };
     handle.onpointerdown = e => { handle.setPointerCapture(e.pointerId); move(e); };

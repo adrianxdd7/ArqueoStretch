@@ -5,6 +5,7 @@
 import { el } from './dom.js';
 import { UIController } from './ui-controller.js';
 import { ZoomController } from './zoom-controller.js';
+import { Toast } from './toast.js';
 import { TrainingMarker } from './training-marker.js';
 
 export const RoiSelector = {
@@ -36,6 +37,9 @@ export const RoiSelector = {
         }
         ZoomController.reset();
         this.drawMode = !this.drawMode;
+        this.dragging = false;
+        this.overlay.classList.add('hidden');
+        window.dispatchEvent(new Event('as:roi'));
         if (this.drawMode && TrainingMarker.mode) TrainingMarker.setMode(null);
         this.modeBtn.setAttribute('aria-pressed', String(this.drawMode));
         this.modeBtn.classList.toggle('btn--primary', this.drawMode);
@@ -91,27 +95,9 @@ export const RoiSelector = {
         this.redrawOverlay(imgW, imgH);
     },
 
-    // Camino inverso a toImageCoords: de coordenadas de imagen a la caja.
-    redrawOverlay(imgW, imgH) {
-        if (!this.roi) return;
-        const rect = this.card.getBoundingClientRect();
-        if (!rect.width || !rect.height || !imgW || !imgH) return;
-
-        const imgRatio = imgW / imgH, boxRatio = rect.width / rect.height;
-        let renderW, renderH, offsetX, offsetY;
-        if (imgRatio > boxRatio) {
-            renderW = rect.width; renderH = rect.width / imgRatio;
-            offsetX = 0; offsetY = (rect.height - renderH) / 2;
-        } else {
-            renderH = rect.height; renderW = rect.height * imgRatio;
-            offsetY = 0; offsetX = (rect.width - renderW) / 2;
-        }
-
-        this.overlay.style.left = (offsetX + this.roi.x / imgW * renderW) + 'px';
-        this.overlay.style.top = (offsetY + this.roi.y / imgH * renderH) + 'px';
-        this.overlay.style.width = (this.roi.w / imgW * renderW) + 'px';
-        this.overlay.style.height = (this.roi.h / imgH * renderH) + 'px';
-        this.overlay.classList.remove('hidden');
+    // La selección se mantiene en memoria. Solo se dibuja durante el arrastre.
+    redrawOverlay() {
+        if (!this.dragging) this.overlay.classList.add('hidden');
     },
 
     getImageElement() {
@@ -169,6 +155,7 @@ export const RoiSelector = {
     onUp(evt) {
         if (!this.dragging) return;
         this.dragging = false;
+        this.overlay.classList.add('hidden');
         const p = this.containerPoint(evt);
         const rect = p.rect;
 
@@ -186,6 +173,7 @@ export const RoiSelector = {
         this.roi = { x: Math.round(c0.x), y: Math.round(c0.y), w: Math.round(roiW), h: Math.round(roiH) };
         this.useCheck.disabled = false;
         this.useCheck.checked = true;
+        Toast.hide();
         this.drawMode = false;
         this.modeBtn.setAttribute('aria-pressed', 'false');
         this.modeBtn.classList.remove('btn--primary');

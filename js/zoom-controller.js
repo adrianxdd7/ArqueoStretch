@@ -7,6 +7,7 @@ import { RoiSelector } from './roi-selector.js';
 import { TrainingMarker } from './training-marker.js';
 
 export const ZoomController = {
+    pixelMode: false,
     scale: 1, translateX: 0, translateY: 0, minScale: 1, maxScale: 8, isPanning: false,
     panOrigin: { x: 0, y: 0 },
     initialPinchDist: 0, initialScale: 1, isPinching: false,
@@ -111,6 +112,7 @@ export const ZoomController = {
         const newScale = Math.max(this.minScale, Math.min(this.maxScale, targetScale));
 
         if (newScale === oldScale) return;
+        this.pixelMode = false;
         this.translateX = mouseX - (mouseX - this.translateX) * (newScale / oldScale);
         this.translateY = mouseY - (mouseY - this.translateY) * (newScale / oldScale);
         this.scale = newScale;
@@ -121,20 +123,52 @@ export const ZoomController = {
 
     clampTranslate() {
         const rect = this.card.getBoundingClientRect();
+        if (document.body.classList.contains('studio') && document.body.dataset.view !== 'compare') {
+            const img = el('canvasView');
+            if (img.width && img.height && rect.width && rect.height) {
+                const fit = Math.min(rect.width / img.width, rect.height / img.height);
+                if (this.pixelMode) this.scale = 1 / (fit * window.devicePixelRatio);
+                const clamp = (span, pixels, offset) => {
+                    const middle = span * (1 - this.scale) / 2;
+                    const extra = Math.max(0, pixels * fit * this.scale - span) / 2;
+                    return Math.max(middle - extra, Math.min(middle + extra, offset));
+                };
+                this.translateX = clamp(rect.width, img.width, this.translateX);
+                this.translateY = clamp(rect.height, img.height, this.translateY);
+                return;
+            }
+        }
         const minX = rect.width * (1 - this.scale);
         const minY = rect.height * (1 - this.scale);
         this.translateX = Math.min(0, Math.max(minX, this.translateX));
         this.translateY = Math.min(0, Math.max(minY, this.translateY));
     },
 
+    showPixels() {
+        const { width, height } = this.card.getBoundingClientRect();
+        const canvas = el('canvasView');
+        const fit = Math.min(width / canvas.width, height / canvas.height);
+        if (!fit) return;
+        const target = 1 / (fit * window.devicePixelRatio);
+        this.translateX = width / 2 - (width / 2 - this.translateX) * target / this.scale;
+        this.translateY = height / 2 - (height / 2 - this.translateY) * target / this.scale;
+        this.scale = target;
+        this.pixelMode = true;
+        this.clampTranslate();
+        this.applyTransform();
+    },
+
     reset() {
+        this.pixelMode = false;
         this.scale = 1; this.translateX = 0; this.translateY = 0;
         this.applyTransform();
     },
 
     applyTransform() {
+        this.inner.classList.toggle('pixel-view', this.pixelMode);
         this.inner.style.transform = `translate(${this.translateX}px, ${this.translateY}px) scale(${this.scale})`;
         window.dispatchEvent(new Event('as:zoom'));
-        this.lbl.textContent = `${Math.round(this.scale * 100)}%`;
+        this.lbl.textContent = this.pixelMode ? '1:1' : `${Math.round(this.scale * 100)}%`;
+        this.lbl.title = this.pixelMode ? 'Píxeles originales' : 'Zoom relativo al encuadre completo';
     }
 };
