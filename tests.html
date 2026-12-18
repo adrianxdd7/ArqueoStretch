@@ -20,8 +20,7 @@
 <body>
 <h1>ArqueoStretch — tests de worker.js</h1>
 <p class="sub">
-    Comprobaciones de regresión para las funciones matemáticas puras del worker
-    (Jacobi, CIELAB, CRC32, niveles, parámetros de espacio de color). Sin
+    Pruebas de cálculo, importación de parámetros y exportación de calcos PNG. Sin
     dependencias ni build, igual que el resto del proyecto: abre este archivo
     con el mismo servidor local que la app (<code>python -m http.server 8000</code>)
     y entra en <code>/tests.html</code>.
@@ -32,12 +31,13 @@
 <script type="module">
 /* -------------------------------------------------------------------------
  * Runner mínimo: sin framework, solo para no depender de nada nuevo.
- * Se importa directamente de los módulos de worker/ (no de worker.js, que
- * es solo el punto de entrada del Worker y asume ese contexto global).
+ * Las pruebas de integración abren el mismo worker modular que la aplicación.
  * ---------------------------------------------------------------------- */
 import { jacobiEigenDecomposition } from './worker/linalg.js';
 import { fLab, fLabInv, xyz2rgbVal, spaceParams, MODE_YUV, MODE_YXX, MODE_RGB } from './worker/color-space.js';
 import { buildLevelsLut } from './worker/stretch.js';
+import { readAnalysis } from './js/analysis-parameters.js';
+import { computeShapeConstants, pigmentProbability } from './worker/shape-classifier.js';
 import { crc32 } from './worker/png-writer.js';
 
 const results = [];
@@ -136,7 +136,7 @@ test("buildLevelsLut: niveles identidad (0/255/gamma 1) no generan LUT", () => {
     assert(lut === null, "se esperaba null para no gastar una pasada extra en identidad");
 });
 
-test("buildLevelsLut: gamma 2 oscurece el punto medio", () => {
+test("buildLevelsLut: gamma 2 aclara el punto medio", () => {
     const lut = buildLevelsLut({ black: 0, white: 255, gamma: 2 });
     assert(lut !== null, "gamma distinto de 1 debe generar LUT");
     // t=0.5 elevado a 1/gamma=0.5 da 0.5^0.5 ≈ 0.707, más claro que el lineal
@@ -158,6 +158,114 @@ test("spaceParams: yre pondera la luminancia mucho más que ybr", () => {
 
 test("spaceParams: filtro desconocido cae en MODE_RGB por defecto", () => {
     assert(spaceParams('esto-no-existe').mode === MODE_RGB);
+});
+
+/* --- Clasificador y PNG por el worker real ------------------------------ */
+const width = 18, height = 6;
+const rgba = new Uint8ClampedArray(width * height * 4);
+for (let i = 0; i < width * height; i++) {
+    const x = i % width;
+    rgba.set(x < 6 ? [151,78,59,255] : x < 12 ? [119,105,95,255] : [20,20,20,255], i * 4);
+}
+const regions = {
+    pintura: [{ x: 0, y: 0, w: 6, h: 6 }],
+    soporte: [{ x: 6, y: 0, w: 6, h: 6 }]
+};
+
+test("Clasificación en muestras uniformes y rechazo de colores ajenos", () => {
+    const k = computeShapeConstants(rgba, width, height, regions);
+    assert(pigmentProbability(k, 151,78,59) > 0.99);
+    assert(pigmentProbability(k, 119,105,95) < 0.01);
+    assert(pigmentProbability(k, 20,20,20) === null);
+    const same = computeShapeConstants(rgba, width, height, { ...regions, soporte: regions.pintura });
+    assert(pigmentProbability(same, 151,78,59) === 0.5);
+});
+
+function send(worker, payload) {
+    return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error("Tiempo agotado")), 10000);
+        worker.onerror = e => { clearTimeout(timeout); reject(new Error(e.message)); };
+        worker.onmessage = ({ data }) => {
+            if (data.type === 'export-progress') return;
+            clearTimeout(timeout);
+            if (data.error) reject(new Error(data.error));
+            else resolve(data);
+        };
+        worker.postMessage(payload);
+    });
+}
+
+async function workerTest(name, fn) {
+    const worker = new Worker('./worker.js', { type: 'module' });
+    try {
+        await fn(worker);
+        results.push({ name, pass: true });
+    } catch (err) {
+        results.push({ name, pass: false, detail: err.message });
+    } finally {
+        worker.terminate();
+    }
+}
+
+const imgData = { data: rgba, width, height };
+await workerTest("Siluetas con y sin apertura, mapa PNG y colores sin clasificar", async worker => {
+    const { shapeConstants } = await send(worker, { type: 'shape', imgData, regions });
+    assert(shapeConstants.nUnknown === 36 && shapeConstants.nPintura === 36);
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    ctx.putImageData(new ImageData(rgba, width, height), 0, 0);
+    const blob = await canvas.convertToBlob();
+    async function decode(kind, cleanupEnabled) {
+        const result = await send(worker, { type: 'export', kind, blob, shapeConstants,
+            shapeThreshold: 0.01, cleanupEnabled, morphRadius: 1, previewWidth: width });
+        const bitmap = await createImageBitmap(result.blob);
+        assert(bitmap.width === width && bitmap.height === height);
+        ctx.clearRect(0, 0, width, height);
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        return ctx.getImageData(0, 0, width, height).data;
+    }
+    for (const clean of [false, true]) {
+        const pixels = await decode('shape_silhouette', clean);
+        for (let i = 0; i < width * height; i++) {
+            const inside = i % width < 6;
+            assert(pixels[4*i+3] === (inside ? 255 : 0), 'Alfa incorrecto en el píxel ' + i);
+            if (inside) for (let c = 0; c < 3; c++) assert(pixels[4*i+c] === rgba[4*i+c]);
+        }
+    }
+    const map = await decode('shape_probability', false);
+    assert(map[48] === 128 && map[49] === 128 && map[50] === 128);
+});
+
+const source = { width, height };
+const analysis = {
+    image: { sourceWidth: width, sourceHeight: height, previewWidth: 9, previewHeight: 3 },
+    processing: { algorithm: 'pca_rgb', regionOfInterest: { x: 1, y: 1, w: 5, h: 2 } },
+    derivedConstants: { means: [0,0,0], matrix: [[1,0,0],[0,1,0],[0,0,1]], stretchLow: 0, stretchRange: 255 }
+};
+
+await workerTest("El JSON reescala la zona y el worker usa la matriz guardada", async worker => {
+    const { roi, constants } = readAnalysis(analysis, source, imgData);
+    assert(roi.x === 2 && roi.y === 2 && roi.w === 10 && roi.h === 4);
+    const result = await send(worker, { imgData, filter: 'pca_rgb', targetStd: 10, constants, roi });
+    assert(result.dstUint8.every((v, i) => v === rgba[i]), "La matriz identidad debe conservar cada canal");
+});
+
+test("JSON antiguo, imagen incompatible, valores inválidos y filtros estructurales", () => {
+    assert(readAnalysis({ filter: 'yre' }).roi === undefined);
+    const other = { ...analysis, processing: { algorithm: 'dog' } };
+    const structural = readAnalysis(other, source, imgData);
+    assert(structural.constants === null && structural.roi === null);
+    for (const bad of [
+        { ...analysis, image: { ...analysis.image, sourceWidth: width + 1 } },
+        { ...analysis, derivedConstants: { ...analysis.derivedConstants, stretchRange: 0 } },
+        { ...analysis, derivedConstants: { ...analysis.derivedConstants, matrix: [[1]] } },
+        { ...analysis, processing: { algorithm: 'yre', regionOfInterest: { x: -1, y: 1, w: 1, h: 1 } } }
+    ]) {
+        let rejected = false;
+        try { readAnalysis(bad, source, imgData); } catch { rejected = true; }
+        assert(rejected, 'Se aceptó un análisis inválido');
+    }
 });
 
 /* -------------------------------------------------------------------------

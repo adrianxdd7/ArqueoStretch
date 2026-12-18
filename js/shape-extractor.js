@@ -116,18 +116,12 @@ export const ShapeExtractor = {
         const pctPintura = Math.round(100 * this.shapeConstants.nPintura / total);
         const pctAmbiguous = Math.round(100 * (this.shapeConstants.nAmbiguous || 0) / total);
 
-        let confidenceNote;
-        if (pctAmbiguous < 5) {
-            confidenceNote = `Solo un ${pctAmbiguous} % de los píxeles quedó en zona ambigua: las dos clases están bien separadas.`;
-        } else if (pctAmbiguous < 15) {
-            confidenceNote = `Un ${pctAmbiguous} % de los píxeles quedó en zona ambigua, esperable en bordes y transiciones.`;
-        } else {
-            confidenceNote = `Un ${pctAmbiguous} % de los píxeles quedó en zona ambigua, más de lo habitual. Añade más zonas de entrenamiento, sobre todo con tonos intermedios (sombras, transiciones, veta de roca), y vuelve a calcular.`;
-        }
-
+        const pctUnknown = Math.round(100 * this.shapeConstants.nUnknown / total);
         el('shapeStatus').textContent =
-            `Clasificación lista. Entrenada con ${c.pintura.n} píxeles de pintura y ${c.soporte.n} de soporte. ` +
-            `Un ${pctPintura} % de los píxeles resultó más parecido a pintura que a soporte. ${confidenceNote}`;
+            `Muestras de pintura y soporte de ${c.pintura.n} y ${c.soporte.n} píxeles. ` +
+            `Un ${pctPintura} % se parece más a pintura. Un ${pctAmbiguous} % es ambiguo. ` +
+            `Un ${pctUnknown} % queda sin clasificar por alejarse de ambas muestras. ` +
+            (this.shapeConstants.nUnknown ? "Revisa las zonas de entrenamiento si faltan tonos." : "");
 
         ['exportShapeProbBtn', 'exportShapeSilhouetteBtn', 'exportShapeContourBtn'].forEach(id => { el(id).disabled = false; });
         el('shapeOverlayToggle').disabled = false;
@@ -242,6 +236,10 @@ export const ShapeExtractor = {
 
     suffixedFileName(extension, suffix) {
         const full = ExportManager.getFileName(extension);
+        if (suffix !== 'probabilidad') {
+            suffix += '_umbral' + Math.round(this.threshold * 100);
+            if (this.cleanupEnabled) suffix += '_radio' + this.morphRadius;
+        }
         return full.replace(new RegExp('\\.' + extension + '$'), '_' + suffix + '.' + extension);
     },
 

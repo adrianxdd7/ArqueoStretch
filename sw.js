@@ -20,6 +20,7 @@ const ASSETS = [
     './js/dom.js',
     './js/intensity-scale.js',
     './js/filters.js',
+    './js/analysis-parameters.js',
     './js/sliders.js',
     './js/dialog.js',
     './js/toast.js',

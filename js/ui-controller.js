@@ -4,6 +4,7 @@
 // =========================================================================
 import { el } from './dom.js';
 import { percentToValue, valueToPercent } from './intensity-scale.js';
+import { readAnalysis } from './analysis-parameters.js';
 import { VALID_FILTERS } from './filters.js';
 import { paintRange, clampToSlider } from './sliders.js';
 import { Dialog } from './dialog.js';
@@ -245,7 +246,7 @@ export const UIController = {
      * nada, y un algoritmo inexistente producía una imagen de basura en
      * silencio.
      */
-    applyConfigObject(cfg) {
+    applyConfigObject(cfg, { constants = null, roi } = {}) {
         if (!cfg || typeof cfg !== 'object') {
             this.updateStatus("La configuración recibida no es válida.", "error");
             return false;
@@ -279,7 +280,11 @@ export const UIController = {
         this.updateLevelLabels();
         this.updateInterfaceLabels();
         this.syncPresetUI();
-        this.dispatchProcessing();
+        if (roi !== undefined) {
+            const { width, height } = this.currentOriginalData;
+            RoiSelector.restore(roi, true, width, height);
+        }
+        this.dispatchProcessing(constants);
         return true;
     },
 
@@ -546,12 +551,15 @@ export const UIController = {
             if (!file) return;
             try {
                 const data = JSON.parse(await file.text());
-                const cfg = (data && data.processing) ? data.processing : data;
-                if (this.applyConfigObject(cfg)) {
-                    this.updateStatus("Parámetros cargados desde el archivo.", "ok", { toast: true });
+                const analysis = readAnalysis(data, this.sourceSize, this.currentOriginalData);
+                if (this.applyConfigObject(analysis.cfg, analysis)) {
+                    const status = analysis.constants
+                        ? "Realce restaurado. Comprueba que usas la misma fotografía."
+                        : "Parámetros cargados desde el archivo.";
+                    this.updateStatus(status, "ok", { toast: true });
                 }
             } catch (err) {
-                this.updateStatus("No se pudo leer el archivo de parámetros.", "error");
+                this.updateStatus(err instanceof SyntaxError ? "JSON no válido." : err.message, "error", { toast: true });
             }
         });
 
@@ -702,6 +710,7 @@ export const UIController = {
         // usuario deje de arrastrar.
         el('intensitySlider').addEventListener('input', () => {
             this.updateIntensityLabel();
+            this.currentConstants = null;
             clearTimeout(this.intensityTimer);
             this.intensityTimer = setTimeout(() => this.dispatchProcessing(), 120);
         });
@@ -958,11 +967,13 @@ export const UIController = {
         }
     },
 
-    dispatchProcessing() {
+    dispatchProcessing(constants = null) {
+        clearTimeout(this.intensityTimer);
+        this.intensityTimer = null;
         if (!this.currentOriginalData) return;
         const filterValue = this.getActiveFilter();
         const targetStd = percentToValue(el('intensitySlider').value, filterValue);
-        ProcessingController.dispatch(this.currentOriginalData, filterValue, targetStd, RoiSelector.getActiveRoi());
+        ProcessingController.dispatch(this.currentOriginalData, filterValue, targetStd, RoiSelector.getActiveRoi(), constants);
     },
 
     getRenderParams() {

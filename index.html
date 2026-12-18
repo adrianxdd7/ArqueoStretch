@@ -576,7 +576,7 @@
                         <article class="manual__entry">
                             <h4 class="manual__title">Extraer forma (calco)</h4>
                             <div class="manual__term">Qué hace</div>
-                            <p>Clasificador supervisado de máxima verosimilitud (Montero Ruiz et al., 1998; Rogerio-Candelera &amp; Élez Villar, Altamira): marcas zonas de pintura y de soporte que conoces con certeza, se modela cada clase como una gaussiana en RGB, y cada píxel se clasifica según a cuál de las dos se parece más. El resultado es una probabilidad continua entre 0 y 1, no una decisión de sí o no.</p>
+                            <p>Clasificador supervisado de máxima verosimilitud (Montero Ruiz et al., 1998; Rogerio-Candelera &amp; Élez Villar, Altamira): marcas zonas de pintura y de soporte que conoces con certeza, se modela cada clase como una gaussiana en RGB, y cada píxel se clasifica según a cuál de las dos se parece más. El modelo devuelve una probabilidad relativa entre 0 y 1. Los colores a más de 4 unidades de distancia de Mahalanobis de ambas clases quedan sin clasificar.</p>
                             <div class="manual__term">Para qué sirve</div>
                             <p>Mapa de probabilidad para publicar junto al calco, silueta recortada con fondo transparente, y contorno vectorial en SVG para pasar a un programa de vectores.</p>
                             <div class="manual__term">Límites</div>
@@ -615,12 +615,9 @@
                     <span class="eyebrow">Extraer forma</span>
                 </div>
                 <p class="field__hint">
-                    Clasificador supervisado: marca zonas de pintura y de soporte que
-                    conozcas con certeza, y cada píxel se clasifica según a cuál de las
-                    dos clases se parece más. No es una decisión nítida por píxel, sino
-                    una probabilidad continua entre ambas — el umbral de abajo es una
-                    elección tuya, no del algoritmo, y queda documentado en cada
-                    exportación.
+                    Marca ejemplos de pintura y de soporte. Los colores alejados de
+                    ambas muestras quedan sin clasificar y aparecen en gris en el mapa
+                    PNG. Elige el umbral para la silueta y el contorno.
                 </p>
 
                 <div class="field">
@@ -672,7 +669,7 @@
                         <span class="slider-block__value" id="shapeThresholdValue">50 %</span>
                     </div>
                     <input class="range" type="range" id="shapeThreshold" min="1" max="99" step="1" value="50">
-                    <p class="field__hint">Corte sobre la probabilidad de pintura del clasificador: por encima del umbral, se considera pintura. No es un corte arbitrario sobre un agrupamiento genérico — es la confianza real de la clasificación entrenada. Ajústalo mirando el mapa de calor.</p>
+                    <p class="field__hint">Se incluyen los píxeles clasificados que alcanzan el umbral. La probabilidad mide parecido con tus muestras y no confirma la presencia de pigmento.</p>
                 </div>
 
                 <hr class="divider">

@@ -96,8 +96,8 @@ nada y sí gasta memoria y batería. El indicador bajo la imagen muestra la
 resolución del **original**.
 
 **Al exportar en PNG se usa el archivo original entero**, a resolución completa.
-Sin reducción de calidad y sin límite práctico de tamaño: hay exportaciones
-verificadas de 100 megapíxeles usando 15 MB de memoria.
+El procesamiento por bandas reduce la memoria de trabajo. El tamaño máximo
+depende del dispositivo, del navegador y de la memoria disponible.
 
 En el panel **Vista previa** puedes elegir la resolución de trabajo:
 
@@ -114,16 +114,25 @@ la nitidez al ampliar mucho y a la fluidez de los controles.
 
 ## Exportación y reproducibilidad
 
-- **PNG**: resolución completa, sin pérdidas y sin límite de tamaño. Es la
+- **PNG**: resolución completa, sin pérdidas. Es la
   opción correcta para documentación.
 - **JPEG**: más ligero, pero con pérdidas y con un tope de tamaño impuesto por
   el navegador. Si la imagen no cabe, la aplicación te avisa.
 - **Comparativa lado a lado**: original y procesada en un solo archivo.
 - **Parámetros (`.json`)**: incluye el algoritmo, la intensidad, los niveles y
   **las constantes exactas que se aplicaron** (medias, matriz 3×3 y límites del
-  estiramiento). Con ese archivo tu resultado es reproducible píxel a píxel por
-  cualquiera, aunque cambie la versión del programa. Expórtalo siempre que el
-  material vaya a una publicación o a un informe.
+  estiramiento) en los filtros de color. Conserva también la foto original.
+
+Para recuperar el realce, abre primero la misma fotografía y después el JSON.
+La aplicación comprueba las dimensiones, pero dos fotos distintas pueden medir
+lo mismo. Reutiliza las constantes guardadas y adapta la zona de cálculo al
+tamaño de la vista previa. Si el archivo carece de constantes, vuelve a
+calcularlas. Cambiar la intensidad, el filtro o la selección inicia un cálculo
+nuevo. La decodificación de la imagen y los cambios de algoritmo entre
+versiones pueden afectar al resultado.
+
+El JSON guarda el realce. Para documentar el calco conserva por separado las
+zonas de entrenamiento, el mapa y los parámetros de corte y limpieza.
 
 También puedes generar un **código de configuración** (`ASW1:…`) para pasar los
 mismos ajustes a otra persona por mensaje, y guardar configuraciones con nombre
@@ -131,33 +140,26 @@ en tu navegador.
 
 ## Extraer forma (calco)
 
-En el panel **Extraer forma** (modo profesional), ArqueoStretch separa
-pintura de soporte. La forma en que lo hace responde a una idea concreta, no
-a una simplificación cómoda:
+En **Extraer forma**, marca varios ejemplos de pintura y de soporte. Incluye
+la variación de iluminación y textura que observes en cada clase. Evita mezclar
+ambas en el mismo recuadro.
 
-> Un calco tradicional separa lo que es pintura de lo que no lo es de forma
-> dicotómica. Trasladado al análisis digital, esa clasificación binaria es
-> poco realista: ninguna técnica de decorrelación —ni PCA ni ICA— elimina el
-> ruido del todo, así que forzar una frontera nítida entre pintura y soporte
-> esconde una incertidumbre que sigue ahí (Cerrillo Cuenca, 2024).
-
-Por eso la clasificación no es un sí/no. La aplicación proyecta la imagen a
-su espacio de componentes principales (PCA) y separa las muestras en dos
-grupos con k-medias, un método ya usado con este mismo fin (Cerrillo-Cuenca
-y Sepúlveda, 2015; Monna et al., 2022). Cada píxel se clasifica según su
-cercanía relativa a ambos centroides: un valor continuo entre 0 y 1, no una
-etiqueta.
-
-1. **Calcular clasificación.** Analiza la zona de cálculo (o toda la imagen,
-   si no has dibujado ninguna) y muestra qué porcentaje de la muestra se
-   agrupó como pintura. En encuadres muy cerrados sobre un motivo grande los
-   dos grupos pueden salir invertidos: revisa el mapa antes de exportar.
-2. **Mapa de probabilidad.** Un mapa de calor sobre la imagen: más opaco
-   cuanto más se parece un píxel a la pintura. Es el resultado más honesto,
-   porque no oculta la ambigüedad.
-3. **Umbral de corte.** Por encima de este valor, un píxel cuenta como
-   pintura. Es una decisión de quien exporta, no del algoritmo, y por eso
-   queda anotada en el nombre del archivo y puede documentarse aparte.
+1. **Calcular clasificación.** El clasificador supervisado estima una distribución
+   gaussiana para cada clase a partir de las muestras RGB de la vista previa
+   original. Las muestras son independientes del filtro de realce y de su zona
+   de cálculo. El modelo compara las verosimilitudes de cada píxel suponiendo
+   igual probabilidad inicial para las dos clases.
+2. **Mapa de probabilidad.** El resultado expresa el parecido relativo con las
+   muestras. Un valor alto por sí solo no demuestra que haya pigmento. El
+   indicador de ambigüedad cuenta los valores entre 0,35 y 0,65. Desde la
+   versión 0.11, si la distancia de Mahalanobis supera 4 en ambas clases,
+   el píxel queda **sin clasificar**. Es un criterio heurístico. Estos píxeles
+   aparecen en gris en el PNG del mapa y quedan fuera de la silueta y el
+   contorno incluso con el umbral mínimo. Revisa las muestras si faltan tonos.
+3. **Umbral de corte.** Se incluyen los píxeles clasificados que alcanzan el
+   umbral. La limpieza opcional aplica una apertura morfológica a la máscara.
+   Los nombres de la silueta y del SVG indican el umbral y, si corresponde,
+   el radio de limpieza en píxeles de la vista previa.
 4. **Exportación**, en tres formatos:
    - **Mapa de probabilidad (`.png`)**, a resolución completa.
    - **Silueta recortada (`.png`)**, con fondo transparente fuera del umbral.
@@ -194,6 +196,7 @@ estáticos: se editan y ya está. No hay `npm install` ni `build`.
 | `app.js` | Punto de entrada (`<script type="module">`): arranca `UIController` y registra el service worker. La interfaz vive en `js/` |
 | `js/ui-controller.js` | Controlador principal: presets, modos, eventos, pipeline de carga de imagen |
 | `js/processing-controller.js` | Coordinación con `worker.js` (mensajes, cola, exportación) |
+| `js/analysis-parameters.js` | Validación de constantes del JSON y ajuste de la selección a la vista previa |
 | `js/export-manager.js` | Exportación de PNG/JPEG/JSON |
 | `js/shape-extractor.js` | Interfaz de extracción de forma: mapa de calor, umbral, contorno SVG |
 | `js/webgl-pipeline.js` | Shaders WebGL2 de la previsualización en vivo |
@@ -246,16 +249,11 @@ valor, así que ya no hay que tocar dos sitios por separado.
 
 ### Tests
 
-`tests.html` comprueba las funciones matemáticas puras de `worker/`
-(descomposición de Jacobi, no linealidad de CIELAB, CRC32 de los PNG,
-construcción de la LUT de niveles, pesos de cada espacio de color) contra
-valores conocidos, importándolas directamente como módulos. Sin framework ni
-dependencias: es una página más, servida igual que el resto. Con el servidor
-local ya levantado, entra en `http://localhost:8000/tests.html`.
-
-Sirve sobre todo para lo que ya avisa la sección de abajo: si tocas la
-aritmética del worker, esto detecta a la primera una regresión que antes solo
-se veía comparando píxel a píxel a ojo.
+Con el servidor local en marcha, abre `http://localhost:8000/tests.html`.
+Las pruebas comprueban las funciones matemáticas, la lectura del JSON y
+la clasificación con muestras sintéticas. También envían trabajos al worker
+real, decodifican los PNG y verifican los canales de color y transparencia
+con y sin limpieza. No requieren dependencias adicionales.
 
 ### Requisitos del navegador
 
@@ -278,13 +276,9 @@ De ahí:
    escribe. El worker no reserva ningún array del tamaño de la imagen.
 2. **La imagen se puede procesar por bandas horizontales**, una cada vez, con
    memoria constante. Eso es lo que permite exportar 100 Mpx sin ahogarse.
-3. **Las constantes se estiman sobre la previsualización y se reutilizan tal
-   cual en la exportación.** No es un atajo: la covarianza es una estimación
-   estadística y con dos millones de muestras el error sobre los autovectores
-   está en el orden del 0,07 %. Y reutilizarlas garantiza que el archivo
-   exportado sea exactamente lo que se vio en pantalla. Es como trabaja
-   Lightroom: la vista y el histograma salen de una previsualización, y la
-   exportación aplica las matemáticas al archivo original.
+3. **Las constantes se estiman en la vista previa y se reutilizan en la
+   exportación.** El muestreo depende de la resolución de trabajo y la zona
+   elegida. Guardar la matriz evita repetir esa estimación al abrir el JSON.
 
 Los filtros estructurales (diferencia de gaussianas y máscara de enfoque) sí
 dependen de los píxeles vecinos, así que las bandas se leen con un margen

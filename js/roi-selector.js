@@ -74,12 +74,18 @@ export const RoiSelector = {
         const h = Math.round(roi.h * escala);
         if (w < 8 || h < 8) return;
 
-        this.roi = {
+        this.restore({
             x: Math.max(0, Math.min(imgW - 1, x)),
             y: Math.max(0, Math.min(imgH - 1, y)),
             w: Math.min(w, imgW - x),
             h: Math.min(h, imgH - y)
-        };
+        }, activa, imgW, imgH);
+    },
+
+    restore(roi, activa, imgW, imgH) {
+        this.clear(true);
+        if (!roi) return;
+        this.roi = roi;
         this.useCheck.disabled = false;
         this.useCheck.checked = !!activa;
         this.redrawOverlay(imgW, imgH);
