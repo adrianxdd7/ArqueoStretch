@@ -36,14 +36,19 @@ export const UIController = {
     reloadingSameImage: false,
     intensityTimer: null,
 
-    QUALITY_KEY: 'arqueostretch_preview_quality',
+    // Las preferencias de la versión antigua imponían una vista reducida en PC.
+    get QUALITY_KEY() {
+        return matchMedia('(pointer: coarse)').matches
+            ? 'arqueostretch_preview_quality' : 'arqueostretch_desktop_quality';
+    },
 
     QUALITY_LEVELS: {
         baja:        1200000,
         equilibrada: 2500000,
         alta:        5000000,
         maxima:      12000000,
-        native:      32000000
+        // Reserva margen para el original, los resultados y las texturas.
+        get native() { return navigator.deviceMemory && navigator.deviceMemory < 8 ? 32000000 : 64000000; }
     },
 
     /**
@@ -60,7 +65,7 @@ export const UIController = {
         const esTactil = window.matchMedia('(pointer: coarse)').matches;
 
         if (!esTactil) {
-            return (memoria && memoria < 4) ? 'alta' : 'native';
+            return 'native';
         }
 
         // Safari no expone deviceMemory, así que en iPhone hay que juzgar por
@@ -189,9 +194,8 @@ export const UIController = {
 
         // La cámara ya no se enciende sola: al arrancar no hay nada que ver,
         // así que se explica qué hacer.
-        if (matchMedia('(pointer: coarse)').matches) {
-            el('previewQuality').querySelector('[value=native]').textContent = 'Original · hasta 12 Mpx';
-        }
+        const nativeMP = matchMedia('(pointer: coarse)').matches ? 12 : this.QUALITY_LEVELS.native / 1000000;
+        el('previewQuality').querySelector('[value=native]').textContent = 'Original · hasta ' + nativeMP + ' Mpx';
         el('previewQuality').value = this.getPreviewQuality();
         this.updatePreviewReadout(0, 0);
 
@@ -716,6 +720,7 @@ export const UIController = {
             this.currentConstants = null;
             clearTimeout(this.intensityTimer);
             this.intensityTimer = setTimeout(() => this.dispatchProcessing(), 120);
+            this.syncExportButton();
         });
 
         // --- Ver el original manteniendo pulsado ---
@@ -997,6 +1002,7 @@ export const UIController = {
         const targetStd = percentToValue(el('intensitySlider').value, filterValue);
         window.dispatchEvent(new Event('as:filter'));
         ProcessingController.dispatch(this.currentOriginalData, filterValue, targetStd, RoiSelector.getActiveRoi(), constants);
+        this.syncExportButton();
     },
 
     getRenderParams() {
@@ -1047,7 +1053,22 @@ export const UIController = {
      * Los errores y avisos se muestran además sobre el visor, porque el panel
      * de telemetría está oculto en pantalla limpia.
      */
+    syncExportButton() {
+        const button = el('saveBtn');
+        if (!button || !this.currentOriginalData) return;
+        const filter = this.getActiveFilter();
+        const waiting = !!this.intensityTimer || (filter !== 'dog' && filter !== 'unsharp_mask' &&
+            this.currentConstants?.filter !== filter);
+        button.disabled = waiting || ExportManager.exporting;
+        if (button.hasAttribute('aria-busy') !== waiting) {
+            if (waiting) button.setAttribute('aria-busy', 'true');
+            else button.removeAttribute('aria-busy');
+            button.lastChild.textContent = waiting ? 'Calculando…' : 'Exportar';
+        }
+    },
+
     updateStatus(msg, kind, opts) {
+        this.syncExportButton();
         const node = el('telStatus');
         if (node) node.textContent = msg;
 

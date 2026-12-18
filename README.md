@@ -50,12 +50,18 @@ modo avión. Cuando vuelvas a tener conexión, se actualiza sola.
 
 ## Cómo se usa
 
+**Tutorial** ofrece un recorrido de ocho pasos. Puedes abrir una fotografía
+en el primer paso para ver los controles sobre tu propia imagen. El icono
+**Información** reúne el tutorial, el enlace a GitHub y la guía de filtros.
+En **Información** o **Personalizar** puedes cambiar entre español e inglés.
+El idioma y las preferencias de la interfaz se guardan en este navegador.
+
 1. **Abre una fotografía**, arrástrala al visor o usa la cámara.
 2. En **Realce**, elige una de las doce miniaturas calculadas en tu dispositivo.
    En móvil, desliza la tira de filtros y pellizca la foto para ampliar.
    Un doble toque amplía o devuelve la foto a su encuadre inicial.
 3. Ajusta la intensidad. **Zona de cálculo** permite dibujar un recuadro que
-   desaparece al soltar. El cálculo sigue usando esa zona hasta pulsar
+   queda marcado con un borde discontinuo semitransparente hasta pulsar
    **Quitar zona**. En móvil está en **Ajustes**. En escritorio, **Ajustes**
    abre un panel lateral con niveles, histograma y configuraciones.
 4. Mantén pulsado **Original** o usa **Dividir** para arrastrar la separación
@@ -63,6 +69,7 @@ modo avión. Cuando vuelvas a tener conexión, se actualiza sola.
    bajo el cursor sin cambiar la zona de cálculo.
 5. En **Comparar** elige dos o cuatro vistas. Cambia el filtro en cada
    desplegable. Las vistas comparten intensidad, niveles, zoom y desplazamiento.
+   El mosaico adapta sus filas y columnas a la proporción de la foto y del visor.
    **Usar** lleva ese filtro a Realce para ajustarlo o exportarlo.
 6. **Exportar** guarda el realce, el original o ambos. El mosaico es solo de
    consulta. **Calco** sigue siendo experimental y tiene su propia exportación.
@@ -83,8 +90,8 @@ este navegador. Para probar el diseño anterior, selecciona **Volver a la
 interfaz clásica**. Para regresar con la misma foto, pulsa **Volver a la nueva interfaz**.
 
 Arrastra el separador lateral para cambiar el ancho del panel de filtros.
-Un doble clic recupera el ancho inicial. **Encajar 12** distribuye los doce
-filtros en la superficie disponible. **Referencia** explica cada filtro.
+Un doble clic recupera el ancho inicial. **Ajustar al panel** distribuye los doce
+filtros en la superficie disponible. **Información** explica cada filtro.
 
 ## Qué algoritmo elegir
 
@@ -109,7 +116,7 @@ filtros en la superficie disponible. **Referencia** explica cada filtro.
 
 Hay dos resoluciones distintas, y entender la diferencia evita malentendidos.
 
-En escritorio, **1:1** carga la resolución original si cabe y muestra cada
+En escritorio se selecciona **Original** por defecto. **1:1** carga la resolución original si cabe y muestra cada
 píxel de la fotografía en un píxel físico de pantalla. Vuelve a pulsar para
 encuadrar. El porcentaje de zoom habitual toma como referencia la foto
 encajada en el visor. **Vista previa** indica la resolución de trabajo.
@@ -126,7 +133,7 @@ En el panel **Vista previa** puedes elegir la resolución de trabajo:
 | Equilibrada | 2,5 Mpx | Por defecto en la mayoría de móviles |
 | Alta | 5 Mpx | Ordenador, o móvil potente |
 | Alta ampliada | 12 Mpx | Limitar el consumo de memoria |
-| Original | Hasta 32 Mpx | Inspección en escritorio, según el límite de la GPU. Hasta 12 Mpx en dispositivos táctiles |
+| Original | Hasta 64 Mpx | Hasta 32 Mpx si el navegador indica menos de 8 GB de RAM. Hasta 12 Mpx en dispositivos táctiles. La GPU puede limitar las dimensiones |
 
 La aplicación elige un valor razonable la primera vez según tu dispositivo, y
 recuerda el que pongas tú. **No afecta a la calidad de lo que exportas**, solo a
@@ -213,6 +220,8 @@ estáticos: se editan y ya está. No hay `npm install` ni `build`.
 | `index.html` | Estructura de la página y el juego de iconos SVG |
 | `styles.css` | Todos los estilos, con las variables de diseño al principio |
 | `studio.css`, `js/studio.js`, `js/refine.js` | Distribución adaptable, paneles, división y lupa |
+| `js/guide.js`, `js/language.js` | Tutorial guiado y traducciones locales |
+| `js/layout.js` | Distribución del mosaico según el tamaño de la foto y del visor |
 | `js/proofs.js`, `worker/proofs.js` | Miniaturas, mosaico sincronizado y cálculo de vistas reducidas |
 | `version.js` | Fuente única de `APP_VERSION`. La leen `app.js` y `sw.js` |
 | `app.js` | Punto de entrada (`<script type="module">`): arranca `UIController` y registra el service worker. La interfaz vive en `js/` |

@@ -419,3 +419,92 @@ body:not([data-view=edit]) #studio #pixelView, .camera-on #studio #reference { d
     #studio .top-group, #studio #sources { gap:1px; }
     #studio #cameraActions #snap .icon { display:none; }
 }
+
+/* El contorno marca la muestra sin teñir el pigmento. */
+#roiOverlay.retained, #studio #viewerCard #roiOverlay.retained {
+    background:transparent; border:1px dashed white; opacity:.5;
+    box-shadow:none; filter:drop-shadow(0 1px 1px #000b);
+}
+.focused #roiOverlay.retained { display:none; }
+#studio #reference { padding:0; width:36px; }
+#studio #tutorial { padding:0 6px; }
+#studio #introGuide { pointer-events:auto; margin-top:10px; color:var(--teal-hi); }
+#studio #referenceSlot h3 { font-size:17px; margin:18px 0 12px; }
+#studio .info-links { display:flex; gap:5px; align-items:center; flex-wrap:wrap; padding:6px 0 16px; border-bottom:1px solid var(--edge); }
+#studio .info-links .tool { background:#ffffff0b; padding-inline:12px; text-decoration:none; color:var(--chalk); }
+.info-links .select { width:auto; flex:1; min-width:105px; }
+#studio #fitProofs { letter-spacing:-.2px; }
+#studio #guide {
+    position:fixed; inset:0; width:100%; height:100%; max-height:none; max-width:none;
+    background:transparent; padding:0; margin:0; border:none; color:var(--chalk); overflow:hidden;
+}
+#guide::backdrop { background:#05060820; }
+#guide:has(.guide-highlight[hidden])::backdrop { background:#050608ac; }
+.guide-highlight {
+    position:absolute; border:2px solid #ffaaa1; border-radius:17px;
+    box-shadow:0 0 0 200vmax #050608a8; pointer-events:none;
+}
+.guide-card {
+    position:absolute; padding:12px 20px 19px; width:min(364px,calc(100vw - 24px));
+    max-height:calc(100dvh - 28px); overflow:auto;
+    border-radius:24px; border:1px solid #ffffff30; background:linear-gradient(125deg,#2c2d31,#191a1d);
+    box-shadow:0 15px 50px #0008;
+}
+.guide-row { display:flex; align-items:center; justify-content:space-between; }
+#guideProgress { font-size:12px; font-weight:600; color:var(--teal-hi); }
+#studio #guideExit { padding:0; width:36px; margin-right:-8px; }
+.guide-card h2 { font-size:21px; letter-spacing:-.5px; line-height:1.2; margin:6px 0 9px; }
+.guide-card p { color:#d5d5da; margin:0 0 20px; font-size:14px; line-height:1.5; }
+#studio #guidePrev { padding:0; }
+.camera-on #studio #tutorial { display:none; }
+@media(max-width:980px) {
+    #studio #tutorial { display:none; }
+}
+@media(min-width:861px) and (max-width:980px) {
+    #studio .wordmark span { display:none; }
+}
+@media(max-width:369px) {
+    #studio #reference { width:28px; }
+    #studio .open-actions .tool { padding-inline:12px; }
+}
+@media(max-height:525px) {
+    #studio .welcome .stamp, #studio .welcome small { display:none; }
+    #studio .welcome p { margin-bottom:12px; }
+}
+html[lang=en] #power #labelIntensity::before { content:'Intensity'; }
+[data-view=compare] #studio .workspace { gap:7px; }
+body[data-view=compare] #studio #rail {
+    width:100%; flex-direction:row; padding:5px 12px; gap:14px; overflow:visible;
+}
+[data-view=compare] #studio #power .slider-block { flex-direction:row; align-items:center; gap:10px; }
+[data-view=compare] #power .slider-block__head { display:contents; }
+[data-view=compare] #studio #power { width:clamp(210px,32vw,460px); }
+[data-view=compare] #power #valIntensity { order:1; white-space:nowrap; font-size:13px; }
+[data-view=compare] #power .range { min-width:0; }
+[data-view=compare] #studio .stage__zoom, [data-view=compare] #studio #countButtons { padding:1px 4px; background:none; box-shadow:none; }
+[data-view=compare] #studio #countButtons button { min-height:32px; }
+@media (max-width:980px) {
+    [data-view=compare] #compareInfo { display:none; }
+}
+@media (max-width:860px) {
+    body[data-view=compare] #studio .workspace { flex-direction:column; }
+    body[data-view=compare] #studio #rail { gap:3px; flex-wrap:wrap; padding:5px; }
+    [data-view=compare] #studio #power { order:1; width:min(100%,300px); }
+    [data-view=compare] #studio #countButtons button { padding-inline:10px; }
+    .proof-cell .use-proof { bottom:5px; right:5px; padding:6px 10px; }
+}
+@media (max-width:369px) {
+    [data-view=compare] #studio #countButtons button { padding-inline:6px; }
+    [data-view=compare] #studio #tools { gap:2px; }
+    [data-view=compare] #studio .btn--icon { width:30px; }
+}
+
+#studio .manual { max-height:none; overflow:visible; }
+#studio .manual__term { color:var(--teal-hi); }
+#studio .manual__entry p { font-size:13px; }
+#studio #guideOpen { padding-inline:0; color:var(--teal-hi); }
+#studio #guideOpen[hidden], #studio #guidePrev[hidden] { display:none !important; }
+@media (max-width:525px) {
+    #studio #referenceSlot { padding-inline:2px; }
+    #studio #referenceSlot .info-links .tool { padding:0 6px; }
+}

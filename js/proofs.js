@@ -131,7 +131,7 @@ export function scheduleProofs() {
 
 function render(target, comparing, ticket, settings) {
     const original = ui.offscreenCanvas;
-    const limit = comparing ? (innerWidth > 800 ? 1280 : 820) : 292;
+    const limit = comparing ? (matchMedia('(pointer: fine)').matches ? 2560 : 820) : 292;
     const scale = Math.min(1, limit / Math.max(original.width, original.height));
     const canvas = document.createElement('canvas');
     const w = canvas.width = Math.max(1, Math.round(original.width * scale));

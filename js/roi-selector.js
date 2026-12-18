@@ -39,6 +39,7 @@ export const RoiSelector = {
         this.drawMode = !this.drawMode;
         this.dragging = false;
         this.overlay.classList.add('hidden');
+        this.redrawOverlay();
         window.dispatchEvent(new Event('as:roi'));
         if (this.drawMode && TrainingMarker.mode) TrainingMarker.setMode(null);
         this.modeBtn.setAttribute('aria-pressed', String(this.drawMode));
@@ -95,9 +96,24 @@ export const RoiSelector = {
         this.redrawOverlay(imgW, imgH);
     },
 
-    // La selección se mantiene en memoria. Solo se dibuja durante el arrastre.
+    // El marco vive dentro del visor transformado y acompaña al zoom.
+    // No se dibuja en el lienzo ni se incluye en el archivo exportado.
     redrawOverlay() {
-        if (!this.dragging) this.overlay.classList.add('hidden');
+        if (this.dragging) return;
+        const roi = this.getActiveRoi();
+        const canvas = el('canvasView');
+        const rect = this.card.getBoundingClientRect();
+        const show = roi && !this.drawMode && rect.width && rect.height &&
+            !['dog', 'unsharp_mask'].includes(UIController.getActiveFilter());
+        this.overlay.classList.toggle('hidden', !show);
+        if (!show) return;
+        const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height);
+        Object.assign(this.overlay.style, {
+            left: (rect.width - canvas.width * scale) / 2 + roi.x * scale + 'px',
+            top: (rect.height - canvas.height * scale) / 2 + roi.y * scale + 'px',
+            width: roi.w * scale + 'px', height: roi.h * scale + 'px'
+        });
+        this.overlay.classList.add('retained');
     },
 
     getImageElement() {
@@ -135,7 +151,7 @@ export const RoiSelector = {
         evt.preventDefault();
         this.dragging = true;
         this.startContainerPoint = this.containerPoint(evt);
-        this.overlay.classList.remove('hidden');
+        this.overlay.classList.remove('hidden', 'retained');
         this.overlay.style.left = this.startContainerPoint.x + 'px';
         this.overlay.style.top = this.startContainerPoint.y + 'px';
         this.overlay.style.width = '0px';
@@ -175,6 +191,7 @@ export const RoiSelector = {
         this.useCheck.checked = true;
         Toast.hide();
         this.drawMode = false;
+        this.redrawOverlay();
         this.modeBtn.setAttribute('aria-pressed', 'false');
         this.modeBtn.classList.remove('btn--primary');
         UIController.dispatchProcessing();

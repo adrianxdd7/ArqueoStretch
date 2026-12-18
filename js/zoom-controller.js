@@ -78,13 +78,16 @@ export const ZoomController = {
         this.isPanning = true;
         // Nombres claros: antes esto era { x: <valor de Y>, xX: <valor de X> },
         // que es exactamente el tipo de detalle que hace difícil tocar el código.
-        this.panOrigin = { x: clientX - this.translateX, y: clientY - this.translateY };
+        const cell = document.elementFromPoint(clientX, clientY)?.closest('.proof-cell');
+        this.panX = cell ? this.card.clientWidth / cell.clientWidth : 1;
+        this.panY = cell ? this.card.clientHeight / cell.clientHeight : 1;
+        this.panOrigin = { x: clientX * this.panX - this.translateX, y: clientY * this.panY - this.translateY };
     },
 
     onMove(clientX, clientY) {
         if (!this.isPanning) return;
-        this.translateX = clientX - this.panOrigin.x;
-        this.translateY = clientY - this.panOrigin.y;
+        this.translateX = clientX * this.panX - this.panOrigin.x;
+        this.translateY = clientY * this.panY - this.panOrigin.y;
         this.clampTranslate();
         this.applyTransform();
     },
@@ -93,7 +96,8 @@ export const ZoomController = {
 
     zoomAtCenter(factor) {
         const rect = this.card.getBoundingClientRect();
-        this.zoomAtPoint(factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
+        if (!RoiSelector.drawMode) this.zoomAtPointWithBaseScale(this.scale * factor,
+            rect.left + rect.width / 2, rect.top + rect.height / 2, true);
     },
 
     zoomAtPoint(factor, clientX, clientY) {
@@ -101,10 +105,10 @@ export const ZoomController = {
         this.zoomAtPointWithBaseScale(this.scale * factor, clientX, clientY);
     },
 
-    zoomAtPointWithBaseScale(targetScale, clientX, clientY) {
+    zoomAtPointWithBaseScale(targetScale, clientX, clientY, center = false) {
         const rect = this.card.getBoundingClientRect();
         // En mosaico se amplía el mismo punto relativo en todas las celdas.
-        const cell = document.elementFromPoint(clientX, clientY)?.closest('.proof-cell');
+        const cell = !center && document.elementFromPoint(clientX, clientY)?.closest('.proof-cell');
         const box = cell ? cell.getBoundingClientRect() : rect;
         const mouseX = (clientX - box.left) * rect.width / box.width;
         const mouseY = (clientY - box.top) * rect.height / box.height;
@@ -123,18 +127,20 @@ export const ZoomController = {
 
     clampTranslate() {
         const rect = this.card.getBoundingClientRect();
-        if (document.body.classList.contains('studio') && document.body.dataset.view !== 'compare') {
+        if (document.body.classList.contains('studio')) {
             const img = el('canvasView');
+            const comparing = document.body.dataset.view === 'compare';
+            const box = comparing ? document.querySelector('.proof-cell').getBoundingClientRect() : rect;
             if (img.width && img.height && rect.width && rect.height) {
-                const fit = Math.min(rect.width / img.width, rect.height / img.height);
+                const fit = Math.min(box.width / img.width, box.height / img.height);
                 if (this.pixelMode) this.scale = 1 / (fit * window.devicePixelRatio);
-                const clamp = (span, pixels, offset) => {
+                const clamp = (span, pixels, offset, cellSpan) => {
                     const middle = span * (1 - this.scale) / 2;
-                    const extra = Math.max(0, pixels * fit * this.scale - span) / 2;
+                    const extra = cellSpan ? Math.max(0, pixels * fit * this.scale - cellSpan) * span / (2 * cellSpan) : 0;
                     return Math.max(middle - extra, Math.min(middle + extra, offset));
                 };
-                this.translateX = clamp(rect.width, img.width, this.translateX);
-                this.translateY = clamp(rect.height, img.height, this.translateY);
+                this.translateX = clamp(rect.width, img.width, this.translateX, box.width);
+                this.translateY = clamp(rect.height, img.height, this.translateY, box.height);
                 return;
             }
         }
@@ -166,6 +172,7 @@ export const ZoomController = {
 
     applyTransform() {
         this.inner.classList.toggle('pixel-view', this.pixelMode);
+        el('roiOverlay').style.borderWidth = 1 / Math.max(1, this.scale) + 'px';
         this.inner.style.transform = `translate(${this.translateX}px, ${this.translateY}px) scale(${this.scale})`;
         window.dispatchEvent(new Event('as:zoom'));
         this.lbl.textContent = this.pixelMode ? '1:1' : `${Math.round(this.scale * 100)}%`;

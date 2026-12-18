@@ -1,3 +1,6 @@
+import { initGuide } from './guide.js';
+import { initLanguage } from './language.js';
+import { arrangeComparison } from './layout.js';
 import { el } from './dom.js';
 import { UIController as ui } from './ui-controller.js';
 import { RoiSelector as roi } from './roi-selector.js';
@@ -38,6 +41,8 @@ export function initStudio() {
     initProofs();
     setupAppearance();
     setupPanels();
+    initLanguage();
+    initGuide(closePanel, setView, setInspect);
     setupInspection();
     setupCamera();
     bindLayout();
@@ -73,11 +78,13 @@ export function initStudio() {
             roi.getActiveRoi() ? 'Quitar zona' : 'Zona de cálculo';
     });
     window.addEventListener('as:filter', () => {
+        roi.redrawOverlay();
         el('region').disabled = ['dog', 'unsharp_mask'].includes(ui.getActiveFilter());
         pressed(el('region'), !!roi.getActiveRoi() || roi.drawMode);
         el('region').lastChild.textContent = roi.getActiveRoi() ? 'Quitar zona' : 'Zona de cálculo';
     });
     new ResizeObserver(() => {
+        arrangeComparison();
         zoom.clampTranslate();
         zoom.applyTransform();
         const img = ui.currentOriginalData;
@@ -87,7 +94,7 @@ export function initStudio() {
         }
     }).observe(el('viewerCard'));
     window.addEventListener('keydown', e => {
-        if (e.key !== 'Escape' || document.querySelector('.dialog')) return;
+        if (el('guide').open || e.key !== 'Escape' || document.querySelector('.dialog')) return;
         if (!el('sheet').hidden) closePanel();
         else if (camera.isActive) el('stopCamera').click();
         else if (body.classList.contains('focused')) body.classList.remove('focused');
@@ -97,7 +104,7 @@ export function initStudio() {
     });
 }
 
-function setView(view) {
+function setView(view, touring = false) {
     closePanel();
     setInspect('');
     if (roi.drawMode) roi.toggleDrawMode();
@@ -106,13 +113,21 @@ function setView(view) {
     body.dataset.view = view;
     ui.switchAppMode(view === 'trace');
     for (const btn of el('views').children) pressed(btn, btn.dataset.view === view);
-    if (view === 'compare' && !wasCompare) followActive();
+    if (view === 'compare' && !wasCompare && !touring) followActive();
+    if (view === 'compare') el('rail').prepend(el('tools'));
+    else document.querySelector('.photo-col').append(el('tools'));
+    arrangeComparison();
     if (wasCompare !== (view === 'compare')) zoom.reset();
     scheduleProofs();
 }
 
 function setCount(count) {
     el('comparison').dataset.count = count;
+    arrangeComparison();
+    if (body.dataset.view === 'compare') {
+        zoom.clampTranslate();
+        zoom.applyTransform();
+    }
     for (const btn of el('countButtons').children) pressed(btn, btn.dataset.count === count);
     scheduleProofs();
 }
@@ -177,7 +192,7 @@ function setupPanels() {
         if (!el('sheet').hidden && !el('adjustments').hidden) closePanel();
     });
     el('reference').onclick = () => {
-        openPanel('referenceSlot', 'Referencia de filtros');
+        openPanel('referenceSlot', 'Información');
         el('manualPanel').classList.remove('hidden');
     };
     el('closeManualBtn').addEventListener('click', () => {

@@ -775,7 +775,8 @@
                 <button data-view="trace" title="Calco experimental">Calco <small>Beta</small></button>
             </nav>
             <div class="top-group">
-                <button class="tool" id="reference" aria-label="Referencia de filtros" title="Referencia de filtros"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span>Referencia</span></button>
+                <button class="tool" id="tutorial">Tutorial</button>
+                <button class="tool" id="reference" aria-label="Información" title="Información"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
                 <button class="tool" id="customize" aria-label="Personalizar interfaz" title="Personalizar interfaz"><svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg></button>
                 <button class="tool primary" id="download" aria-label="Exportar"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Exportar</span></button>
             </div>
@@ -792,6 +793,7 @@
                             <button class="tool glass" id="takePhoto"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Cámara</button>
                         </div>
                         <small>Procesamiento local · Tus fotos se quedan en tu dispositivo</small>
+                        <button class="tool" id="introGuide">¿Primera vez? Ver tutorial</button>
                     </div>
                     <canvas id="liveCanvas" hidden></canvas>
                     <div id="cameraActions" class="glass">
@@ -820,7 +822,7 @@
             </div>
             <div id="railHandle" role="separator" aria-label="Ancho del panel de filtros" aria-orientation="vertical" aria-controls="rail" tabindex="0" title="Arrastra para cambiar el ancho. Doble clic para restablecer."></div>
             <aside id="rail" class="glass">
-                <div class="filter-head"><strong>Filtros</strong><button class="tool" id="fitProofs" title="Encajar las doce miniaturas">Encajar 12</button><button class="tool" id="panelAdjust"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Ajustes</button></div>
+                <div class="filter-head"><strong>Filtros</strong><button class="tool" id="fitProofs" title="Ajustar todas las miniaturas al tamaño del panel">Ajustar al panel</button><button class="tool" id="panelAdjust"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Ajustes</button></div>
                 <div id="proofs" aria-label="Vista aproximada de cada filtro"></div>
                 <div id="power"></div>
                 <button class="tool" id="region"><svg class="icon" aria-hidden="true"><use href="#i-crop"/></svg>Zona de cálculo</button>
@@ -829,6 +831,14 @@
             <aside id="traceSlot" class="glass" aria-label="Calco experimental"></aside>
         </div>
         <button id="leaveFocus" class="tool glass" aria-label="Mostrar controles"><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg></button>
+        <dialog id="guide" aria-labelledby="guideTitle" aria-describedby="guideText">
+            <div class="guide-highlight" hidden></div>
+            <div class="guide-card">
+                <div class="guide-row"><span id="guideProgress"></span><button class="tool" id="guideExit" aria-label="Cerrar tutorial"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+                <div aria-live="polite"><h2 id="guideTitle"></h2><p id="guideText"></p></div>
+                <div class="guide-row"><button class="tool" id="guideOpen">Abrir fotografía</button><button class="tool" id="guidePrev">Anterior</button><button class="tool primary" id="guideNext">Siguiente</button></div>
+            </div>
+        </dialog>
         <div id="shade" hidden></div>
         <aside id="sheet" class="glass" hidden aria-label="Opciones">
             <div class="sheet-head"><strong id="sheetTitle"></strong><button class="tool" id="closeSheet" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
@@ -838,14 +848,24 @@
                         <select class="select" id="side"><option value="right">Derecha</option><option value="left">Izquierda</option><option value="bottom">Abajo</option></select>
                     </div>
                     <div class="field"><label for="size" class="field__label">Tamaño de las miniaturas</label>
-                        <select class="select" id="size"><option value="fit">Encajar los 12 filtros</option><option value="standard">Normal</option><option value="large">Grande</option></select>
+                        <select class="select" id="size"><option value="fit">Ajustar todos los filtros al panel</option><option value="standard">Normal</option><option value="large">Grande</option></select>
                     </div>
                     <label class="check"><input id="names" type="checkbox" checked>Mostrar descripciones de los filtros</label>
                     <label class="check"><input id="opaque" type="checkbox">Reducir transparencias</label>
+                    <div class="field"><label class="field__label" for="language">Idioma</label>
+                        <select class="select" id="language" data-language><option value="es">Español</option><option value="en">English</option></select>
+                    </div>
                     <button class="tool" id="resetLook">Restablecer apariencia</button>
                     <a href="#clasica" id="classic">Volver a la interfaz clásica</a>
                 </div>
-                <div id="referenceSlot"></div>
+                <div id="referenceSlot">
+                    <div class="info-links">
+                        <button id="infoGuide" class="tool">Tutorial</button>
+                        <a class="tool" href="https://github.com/adrianxdd7/ArqueoStretch" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>GitHub ↗</a>
+                        <select class="select" aria-label="Idioma" data-language><option value="es">Español</option><option value="en">English</option></select>
+                    </div>
+                    <h3>Guía de filtros</h3>
+                </div>
                 <div id="adjustments"></div>
                 <div id="downloadSlot"></div>
             </div>
