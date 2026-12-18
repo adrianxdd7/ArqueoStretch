@@ -50,24 +50,32 @@ modo avión. Cuando vuelvas a tener conexión, se actualiza sola.
 
 ## Cómo se usa
 
-1. **Abre una imagen** o usa la cámara.
-2. **Elige el pigmento que buscas.** En modo simple cada preset lleva una
-   muestra del color al que se ajusta el realce: rojo óxido, rojo lavado,
-   amarillo, carbón, grabados, etc.
-3. **Dibuja una zona de cálculo** (modo profesional). Si encuadras solo la
-   pintura, el realce se ajusta a esos colores en lugar de al conjunto de la
-   roca. Suele ser la diferencia entre ver un trazo y no verlo. Los píxeles
-   quemados por el sol y los completamente negros se descartan solos.
-4. **Ajusta la intensidad** con el control deslizante, de 0 a 100 %.
-5. **Mantén pulsado «comparar»** para ver el original y volver.
-6. **Exporta.**
+1. **Abre una fotografía**, arrástrala al visor o usa la cámara.
+2. En **Realce**, elige una de las doce miniaturas calculadas en tu dispositivo.
+   En móvil, desliza la tira de filtros y pellizca la foto para ampliar.
+   Un doble toque amplía o devuelve la foto a su encuadre inicial.
+3. Ajusta la intensidad. En **Ajustes** puedes seleccionar una zona de cálculo,
+   consultar el histograma, cambiar niveles y recuperar configuraciones.
+4. Mantén pulsado **Original** o usa **Dividir** para arrastrar la separación
+   entre original y realce. Con ratón en escritorio, **Lupa** revela el filtro
+   bajo el cursor sin cambiar la zona de cálculo.
+5. En **Comparar** elige dos o cuatro vistas. Cambia el filtro en cada
+   desplegable. Las vistas comparten intensidad, niveles, zoom y desplazamiento.
+   **Usar** lleva ese filtro a Realce para ajustarlo o exportarlo.
+6. **Exportar** guarda el realce, el original o ambos. El mosaico es solo de
+   consulta. **Calco** sigue siendo experimental y tiene su propia exportación.
 
-**Pantalla limpia** oculta toda la interfaz y deja solo la imagen y la tira de
-pigmentos. Es la vista para trabajar delante del panel.
+Las miniaturas y los mosaicos usan copias reducidas. Pueden diferir del visor,
+especialmente con texturas finas o selecciones pequeñas. Revisa siempre el
+resultado en Realce antes de guardarlo.
+
+En **Personalizar** puedes cambiar el tamaño de las muestras, ocultar sus
+descripciones y reducir transparencias. En escritorio también puedes mover el
+panel a la izquierda, a la derecha o abajo. Las preferencias se guardan en
+este navegador. Para probar el diseño anterior, selecciona **Volver a la
+interfaz clásica**. La dirección normal abre el nuevo diseño.
 
 ## Qué algoritmo elegir
-
-El modo simple ya elige por ti. Si trabajas en modo profesional:
 
 | Algoritmo | Para qué |
 |---|---|
@@ -192,6 +200,8 @@ estáticos: se editan y ya está. No hay `npm install` ni `build`.
 |---|---|
 | `index.html` | Estructura de la página y el juego de iconos SVG |
 | `styles.css` | Todos los estilos, con las variables de diseño al principio |
+| `studio.css`, `js/studio.js` | Distribución adaptable, paneles, división y lupa |
+| `js/proofs.js`, `worker/proofs.js` | Miniaturas, mosaico sincronizado y cálculo de vistas reducidas |
 | `version.js` | Fuente única de `APP_VERSION`. La leen `app.js` y `sw.js` |
 | `app.js` | Punto de entrada (`<script type="module">`): arranca `UIController` y registra el service worker. La interfaz vive en `js/` |
 | `js/ui-controller.js` | Controlador principal: presets, modos, eventos, pipeline de carga de imagen |

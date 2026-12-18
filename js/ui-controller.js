@@ -728,6 +728,7 @@ export const UIController = {
         const startHold = (e) => {
             if (!this.currentOriginalData) return;
             if (e.type === 'touchstart') touchStartY = e.touches[0].clientY;
+            document.body.classList.add('show-original');
             this.isHoldingOriginal = true;
             marcarComparando(true);
             WebGL2Pipeline.invalidateTexture();
@@ -741,6 +742,7 @@ export const UIController = {
 
         const endHold = () => {
             if (!this.isHoldingOriginal) return;
+            document.body.classList.remove('show-original');
             this.isHoldingOriginal = false;
             marcarComparando(false);
             WebGL2Pipeline.invalidateTexture();
@@ -930,6 +932,7 @@ export const UIController = {
         }
 
         this.updatePreviewReadout(w, h);
+        window.dispatchEvent(new Event('as:photo'));
 
         if (!this.isLabMode) this.applyPresetValues(); else this.dispatchProcessing();
         bitmap.close();
@@ -973,6 +976,7 @@ export const UIController = {
         if (!this.currentOriginalData) return;
         const filterValue = this.getActiveFilter();
         const targetStd = percentToValue(el('intensitySlider').value, filterValue);
+        window.dispatchEvent(new Event('as:filter'));
         ProcessingController.dispatch(this.currentOriginalData, filterValue, targetStd, RoiSelector.getActiveRoi(), constants);
     },
 
@@ -1015,6 +1019,7 @@ export const UIController = {
         el('valWhite').textContent = el('sliderWhite').value;
         ['sliderBlack', 'sliderGamma', 'sliderWhite'].forEach(paintRange);
         this.updateIntensityLabel();
+        window.dispatchEvent(new Event('as:levels'));
     },
 
     /**

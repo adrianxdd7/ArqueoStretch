@@ -102,8 +102,11 @@ export const ZoomController = {
 
     zoomAtPointWithBaseScale(targetScale, clientX, clientY) {
         const rect = this.card.getBoundingClientRect();
-        const mouseX = clientX - rect.left;
-        const mouseY = clientY - rect.top;
+        // En mosaico se amplía el mismo punto relativo en todas las celdas.
+        const cell = document.elementFromPoint(clientX, clientY)?.closest('.proof-cell');
+        const box = cell ? cell.getBoundingClientRect() : rect;
+        const mouseX = (clientX - box.left) * rect.width / box.width;
+        const mouseY = (clientY - box.top) * rect.height / box.height;
         const oldScale = this.scale;
         const newScale = Math.max(this.minScale, Math.min(this.maxScale, targetScale));
 
@@ -131,6 +134,7 @@ export const ZoomController = {
 
     applyTransform() {
         this.inner.style.transform = `translate(${this.translateX}px, ${this.translateY}px) scale(${this.scale})`;
+        window.dispatchEvent(new Event('as:zoom'));
         this.lbl.textContent = `${Math.round(this.scale * 100)}%`;
     }
 };

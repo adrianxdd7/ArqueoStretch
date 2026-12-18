@@ -20,6 +20,7 @@
     <link rel="apple-touch-icon" href="icon-512.png">
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="studio.css">
 </head>
 <body>
 
@@ -103,6 +104,12 @@
         <symbol id="i-github" viewBox="0 0 16 16">
             <path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
         </symbol>
+        <symbol id="i-deer" viewBox="0 0 48 48">
+            <path stroke-width="2.15" d="M4 23l4 4 15-1 6-5 3-9 5 1 7 6-3 2-6-2-4 12-4 2 4 11m-8-12-2 12M9 29l-4 8-1 7m10-15-2 8 3 7M7 27l1 5 16 1m7-19-9-3-7-8m10 9-9 1-5-3m18 3-3-7V2m1 6 6-5m1 10 5-7m-2 3 6-1"/>
+        </symbol>
+        <symbol id="i-layout" viewBox="0 0 16 16"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="M10 2v12M2 6h8"/></symbol>
+        <symbol id="i-split" viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="10" rx="2"/><path d="M8 1v14"/></symbol>
+        <symbol id="i-lens" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10 10l4.3 4.3"/></symbol>
     </defs>
 </svg>
 
@@ -753,6 +760,91 @@
         </button>
     </div>
 </div>
+
+<template id="studioTemplate">
+    <main id="studio" aria-label="ArqueoStretch">
+        <header class="studio-top">
+            <div class="top-group">
+                <div class="wordmark"><svg class="icon" aria-hidden="true"><use href="#i-deer"/></svg><span>ArqueoStretch</span></div>
+                <div id="sources"></div>
+            </div>
+            <nav id="views" class="glass" aria-label="Vista">
+                <button data-view="edit">Realce</button>
+                <button data-view="compare">Comparar</button>
+                <button data-view="trace" title="Calco experimental">Calco <small>Beta</small></button>
+            </nav>
+            <div class="top-group">
+                <button class="tool" id="customize" aria-label="Personalizar interfaz" title="Personalizar interfaz"><svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg></button>
+                <button class="tool primary" id="download" aria-label="Exportar"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Exportar</span></button>
+            </div>
+        </header>
+        <div class="workspace">
+            <div class="photo-col">
+                <div id="scene">
+                    <div class="welcome">
+                        <div class="stamp"><svg class="icon" aria-hidden="true"><use href="#i-deer"/></svg></div>
+                        <h1>ArqueoStretch</h1>
+                        <p>Realce de pigmentos y grabados en arte rupestre</p>
+                        <div class="open-actions">
+                            <button class="tool primary" id="openPhoto"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Abrir fotografía</button>
+                            <button class="tool glass" id="takePhoto"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Cámara</button>
+                        </div>
+                        <small>Procesamiento local · Tus fotos se quedan en tu dispositivo</small>
+                    </div>
+                    <div id="cameraActions" class="glass">
+                        <button class="tool" id="stopCamera">Cancelar</button>
+                        <button class="tool primary" id="snap"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Capturar</button>
+                    </div>
+                    <div id="labels"><b id="originalCode">Original</b><b id="activeCode"></b></div>
+                    <div id="divider" role="slider" tabindex="0" aria-label="División entre original y realce"
+                         aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span>‹ ›</span></div>
+                    <div id="lens"></div>
+                </div>
+                <div id="tools">
+                    <div id="zoomSlot"></div>
+                    <div class="glass" id="actions">
+                        <button class="tool" id="divide"><svg class="icon" aria-hidden="true"><use href="#i-split"/></svg>Dividir</button>
+                        <button class="tool" id="loupe"><svg class="icon" aria-hidden="true"><use href="#i-lens"/></svg>Lupa</button>
+                        <button class="tool" id="focusMode" aria-label="Ocultar controles" title="Ocultar controles"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+                    </div>
+                    <div class="glass" id="countButtons" aria-label="Vistas simultáneas">
+                        <button class="tool" data-count="2">Dos</button><button class="tool" data-count="4">Cuatro</button>
+                    </div>
+                    <button class="tool" id="adjust"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Ajustes</button>
+                </div>
+            </div>
+            <aside id="rail" class="glass">
+                <div class="filter-head"><strong>Filtros</strong><button class="tool" id="panelAdjust"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Ajustes</button></div>
+                <div id="proofs" aria-label="Vista aproximada de cada filtro"></div>
+                <div id="power"></div>
+                <button class="tool" id="region"><svg class="icon" aria-hidden="true"><use href="#i-crop"/></svg>Zona de cálculo</button>
+                <div id="compareInfo">Zoom vinculado · Vistas previas</div>
+            </aside>
+            <aside id="traceSlot" class="glass" aria-label="Calco experimental"></aside>
+        </div>
+        <button id="leaveFocus" class="tool glass" aria-label="Mostrar controles"><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg></button>
+        <div id="shade" hidden></div>
+        <aside id="sheet" class="glass" hidden aria-label="Opciones">
+            <div class="sheet-head"><strong id="sheetTitle"></strong><button class="tool" id="closeSheet" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+            <div class="sheet-content">
+                <div id="appearance">
+                    <div class="field"><label for="side" class="field__label">Posición de los filtros en escritorio</label>
+                        <select class="select" id="side"><option value="right">Derecha</option><option value="left">Izquierda</option><option value="bottom">Abajo</option></select>
+                    </div>
+                    <div class="field"><label for="size" class="field__label">Tamaño de las miniaturas</label>
+                        <select class="select" id="size"><option value="standard">Normal</option><option value="large">Grande</option></select>
+                    </div>
+                    <label class="check"><input id="names" type="checkbox" checked>Mostrar descripciones de los filtros</label>
+                    <label class="check"><input id="opaque" type="checkbox">Reducir transparencias</label>
+                    <button class="tool" id="resetLook">Restablecer apariencia</button>
+                    <a href="#clasica" id="classic">Volver a la interfaz clásica</a>
+                </div>
+                <div id="adjustments"></div>
+                <div id="downloadSlot"></div>
+            </div>
+        </aside>
+    </main>
+</template>
 
 <script src="version.js" defer></script>
 <script type="module" src="app.js"></script>
