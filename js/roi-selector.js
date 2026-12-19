@@ -7,6 +7,7 @@ import { UIController } from './ui-controller.js';
 import { ZoomController } from './zoom-controller.js';
 import { Toast } from './toast.js';
 import { TrainingMarker } from './training-marker.js';
+import { scaleRegion } from './analysis-parameters.js';
 
 export const RoiSelector = {
     drawMode: false, dragging: false, startContainerPoint: null, roi: null,
@@ -60,7 +61,10 @@ export const RoiSelector = {
         this.useCheck.disabled = true;
         this.modeBtn.setAttribute('aria-pressed', 'false');
         this.modeBtn.classList.remove('btn--primary');
-        if (!silent) UIController.dispatchProcessing();
+        if (!silent) {
+            UIController.restoredRoi = null;
+            UIController.dispatchProcessing();
+        }
     },
 
     getActiveRoi() {
@@ -70,21 +74,24 @@ export const RoiSelector = {
     /**
      * Recupera una selección tras cambiar la resolución de trabajo. Las
      * coordenadas están en píxeles de la previsualización, así que hay que
-     * escalarlas; si no, el recuadro apuntaría a otra parte de la foto.
+     * escalarlas en ambos ejes; si no, el recuadro apuntaría a otra parte
+     * de la foto.
      */
-    restoreScaled(roi, escala, activa, imgW, imgH) {
-        const x = Math.round(roi.x * escala);
-        const y = Math.round(roi.y * escala);
-        const w = Math.round(roi.w * escala);
-        const h = Math.round(roi.h * escala);
-        if (w < 8 || h < 8) return;
-
-        this.restore({
-            x: Math.max(0, Math.min(imgW - 1, x)),
-            y: Math.max(0, Math.min(imgH - 1, y)),
-            w: Math.min(w, imgW - x),
-            h: Math.min(h, imgH - y)
-        }, activa, imgW, imgH);
+    restoreScaled(roi, fromWidth, fromHeight, activa, imgW, imgH) {
+        if (!roi || !fromWidth || !fromHeight || !imgW || !imgH) return;
+        const x = Math.max(0, Math.min(fromWidth - 1, roi.x));
+        const y = Math.max(0, Math.min(fromHeight - 1, roi.y));
+        const clamped = {
+            x, y,
+            w: Math.max(1, Math.min(roi.w, fromWidth - x)),
+            h: Math.max(1, Math.min(roi.h, fromHeight - y))
+        };
+        const scaled = scaleRegion(
+            clamped,
+            { previewWidth: fromWidth, previewHeight: fromHeight },
+            { width: imgW, height: imgH }
+        );
+        this.restore(scaled, activa, imgW, imgH);
     },
 
     restore(roi, activa, imgW, imgH) {
@@ -186,7 +193,14 @@ export const RoiSelector = {
             return;
         }
 
-        this.roi = { x: Math.round(c0.x), y: Math.round(c0.y), w: Math.round(roiW), h: Math.round(roiH) };
+        const rx = Math.round(c0.x), ry = Math.round(c0.y);
+        this.roi = {
+            x: rx,
+            y: ry,
+            w: Math.max(1, Math.round(c1.x) - rx),
+            h: Math.max(1, Math.round(c1.y) - ry)
+        };
+        UIController.restoredRoi = null;
         this.useCheck.disabled = false;
         this.useCheck.checked = true;
         Toast.hide();

@@ -20,7 +20,7 @@ function readConstants(filter, k) {
     };
 }
 
-function scaleRegion(r, image, preview) {
+export function scaleRegion(r, image, preview) {
     const w = image.previewWidth, h = image.previewHeight;
     if (![w, h].every(v => Number.isSafeInteger(v) && v > 0) ||
         ![r.x, r.y, r.w, r.h].every(Number.isFinite) ||
@@ -56,5 +56,15 @@ export function readAnalysis(data, source, preview) {
     const constants = color && data.derivedConstants !== undefined
         ? readConstants(filter, data.derivedConstants) : null;
     const roi = cfg.regionOfInterest ? scaleRegion(cfg.regionOfInterest, image, preview) : null;
-    return { cfg, constants, roi };
+    const roiSource = roi ? {
+        roi: {
+            x: cfg.regionOfInterest.x,
+            y: cfg.regionOfInterest.y,
+            w: cfg.regionOfInterest.w,
+            h: cfg.regionOfInterest.h
+        },
+        previewWidth: image.previewWidth,
+        previewHeight: image.previewHeight
+    } : null;
+    return { cfg, constants, roi, roiSource };
 }
