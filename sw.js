@@ -1,9 +1,7 @@
 /* ArqueoStretch - service worker
  *
- * Permite usar la aplicación sin conexión, que es lo normal en cuevas y
- * abrigos. Estrategia "stale-while-revalidate": se sirve al instante lo que
- * hay en caché y, en paralelo, se descarga la versión nueva para la próxima
- * vez. Así funciona sin cobertura sin quedarse anclada a una versión vieja.
+ * El HTML y los módulos se renuevan juntos al cambiar APP_VERSION.
+ * Una caché por versión evita mezclar el visor nuevo con workers antiguos.
  */
 
 // APP_VERSION viene de version.js: una sola cifra que mantener al día,
@@ -84,31 +82,24 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
             .then((keys) => Promise.all(
-                keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+                keys.filter((key) => key.startsWith('arqueostretch-v') && key !== CACHE_NAME).map((key) => caches.delete(key))
             ))
             .then(() => self.clients.claim())
     );
 });
 
+const assetURLs = new Set(ASSETS.map(path => new URL(path, self.location.href).href));
+
 self.addEventListener('fetch', (event) => {
     const request = event.request;
-
-    if (request.method !== 'GET') return;
-
-    const url = new URL(request.url);
-    if (url.origin !== self.location.origin) return;
-
-    event.respondWith(
-        caches.open(CACHE_NAME).then(cache => cache.match(request)).then((cached) => {
-            const network = fetch(request).then((response) => {
-                if (response && response.status === 200 && response.type === 'basic') {
-                    const copy = response.clone();
-                    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-                }
-                return response;
-            }).catch(() => cached);
-
-            return cached || network;
-        })
-    );
+    if (request.method !== 'GET' || !assetURLs.has(request.url)) return;
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+        const hit = await cache.match(request);
+        if (hit) return hit;
+        const response = await fetch(request);
+        if (response.status === 200 && response.type === 'basic') {
+            await cache.put(request, response.clone()).catch(() => {});
+        }
+        return response;
+    }));
 });

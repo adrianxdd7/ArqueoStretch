@@ -18,6 +18,6 @@ window.addEventListener('DOMContentLoaded', () => {
     // Funcionamiento sin conexión: imprescindible para trabajo de campo en
     // cuevas y abrigos, donde no hay cobertura.
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-        navigator.serviceWorker.register('sw.js').catch(() => { /* sin conexión offline, la app sigue funcionando */ });
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* sin conexión offline, la app sigue funcionando */ });
     }
 });

@@ -25,6 +25,9 @@ export function initStudio() {
     ui.switchUIMode(true);
     Toast.hide();
     body.append(el('studioTemplate').content.cloneNode(true));
+    for (const label of el('studio').querySelectorAll('[data-version]')) {
+        label.textContent = 'v' + APP_VERSION;
+    }
     el('mainContainer').hidden = true;
     const comparison = document.createElement('div');
     comparison.id = 'comparison';
