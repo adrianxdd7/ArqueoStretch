@@ -2,9 +2,15 @@
 
 Este registro comienza con la base pública 0.16.1; no reconstruye artificialmente las versiones anteriores. Consultar el historial Git para ellas. Describir en cada nueva release cambios relevantes, limitaciones y migraciones, no una lista de cada modificación de código.
 
-## [Sin publicar]
+## 0.16.2 — 2026-12-19
 
-- Propuesta de documentación para continuidad del desarrollo: reglas de agentes, roadmap, arquitectura, contribución y criterios de pruebas. No cambia el comportamiento de la aplicación ni APP_VERSION.
+Corrección de reproducibilidad al cambiar la resolución de vista previa o activar `1:1` tras importar parámetros JSON.
+
+- Al cambiar la resolución de vista previa o pulsar `1:1` sobre la misma fotografía tras importar un `.json` con `derivedConstants`, se conservan las constantes restauradas en lugar de recalcularlas en silencio.
+- La zona de cálculo (ROI) se reescala en ambos ejes (y desde sus dimensiones de referencia cuando proviene de un `.json`) sin deriva acumulativa ni descarte de zonas pequeñas; cargar otra fotografía o modificar deliberadamente el filtro, la intensidad o la selección sigue recalculando con normalidad.
+- Compatibilidad mantenida con los `.json` anteriores; sin cambios en las fórmulas de los filtros, el diseño ni la resolución máxima.
+- Pruebas de regresión añadidas en `tests.html` y documentación de continuidad del desarrollo incorporada desde `main` (`AGENTS.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `TESTING.md`, `CONTRIBUTING.md`).
+- Sin cambios en los límites conocidos: motor RGB8, compatibilidad RAW/TIFF dependiente del formato y verificación en dispositivos físicos pendiente.
 
 ## 0.16.1 — 2026-12-19
 
