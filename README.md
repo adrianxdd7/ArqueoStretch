@@ -50,6 +50,25 @@ modo avión. Cuando vuelvas a tener conexión, se actualiza sola.
 
 ## Cómo se usa
 
+**Abrir** y el arrastre al visor aceptan también TIFF y RAW de cámara.
+Al ampliar, el minimapa muestra la foto original y enmarca la parte visible.
+Pulsa un punto o arrastra el marco para desplazarte. También admite las flechas
+del teclado. Desaparece al encajar la foto y queda fuera de las exportaciones.
+
+- **TIFF** clásico por bandas, primera página, gris o RGB, 8 o 16 bits enteros
+  sin signo, canales intercalados, con o sin alfa. Admite ambas ordenaciones
+  de bytes, orientación, predictor horizontal, LZW, Deflate y PackBits.
+  Se asume sRGB. No se convierte el perfil ICC incrustado.
+- **RAW** mediante [libraw-wasm](https://github.com/ybouane/LibRaw-Wasm)
+  y [LibRaw](https://www.libraw.org/). Se revela el sensor con el balance
+  de blancos de la cámara y salida sRGB. La compatibilidad con DNG, CR2,
+  CR3, NEF, ARW, RAF y otros depende del modelo y la compresión.
+- El motor trabaja en RGB de **8 bits por canal**. Antes de calcular el realce,
+  se crea en memoria una copia PNG de trabajo a resolución completa, sin
+  metadatos de cámara. Se mantiene la exportación PNG/JPEG. La importación
+  admite hasta 100 Mpx y está sujeta a la memoria disponible en el dispositivo.
+  Los módulos se sirven desde la propia web y se guardan para uso sin conexión.
+
 **Tutorial** ofrece un recorrido de ocho pasos. Puedes abrir una fotografía
 en el primer paso para ver los controles sobre tu propia imagen. El icono
 **Información** reúne el tutorial, el enlace a GitHub y la guía de filtros.
@@ -213,8 +232,7 @@ nunca en un servidor. Puedes elegir la precisión: exacta (~1 m), reducida
 
 # Para modificarlo
 
-Es un proyecto **sin dependencias, sin compilación y sin backend**. Son archivos
-estáticos: se editan y ya está. No hay `npm install` ni `build`.
+La web es estática. El despliegue copia el módulo de revelado RAW y sus avisos desde npm.
 
 ## Estructura del proyecto
 
@@ -261,7 +279,16 @@ archivos, hay que actualizar las rutas en `index.html`, `sw.js` y en los
 los *web workers* y el acceso a la cámara en páginas servidas por `file://`. La
 aplicación lo detecta y te lo dice, pero conviene saberlo.
 
-Con Python instalado, desde la carpeta del proyecto:
+Para incluir RAW, instala Node y Python y ejecuta desde la raíz:
+
+```bash
+npm install
+npm run build
+python3 server.py
+```
+
+Para editar sin RAW basta con servir la carpeta directamente. El módulo
+WebAssembly de RAW necesita aislamiento entre orígenes (COOP y COEP).
 
 ```bash
 python3 -m http.server 8000
@@ -274,7 +301,7 @@ igual (`npx serve`, `php -S`, la extensión Live Server de VS Code…).
 
 El repositorio está conectado a Vercel: **cada cambio en `main` despliega
 automáticamente** en [arqueostretch.vercel.app](https://arqueostretch.vercel.app).
-No hay configuración de compilación porque no hace falta compilar nada.
+Vercel sirve `dist/` con los encabezados COOP y COEP de `vercel.json`.
 
 Si actualizas archivos y no ves los cambios, es el service worker sirviendo la
 versión en caché. Sube `APP_VERSION` en `version.js` (por ejemplo de `0.8` a

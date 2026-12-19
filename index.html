@@ -206,7 +206,7 @@
             <label class="btn" id="uploadLabel" for="uploadInput">
                 <svg class="icon icon--lg" aria-hidden="true"><use href="#i-image"/></svg>
                 Abrir imagen
-                <input type="file" id="uploadInput" accept="image/*" class="visually-hidden-input">
+                <input type="file" id="uploadInput" accept="image/*,.tif,.tiff,.dng,.arw,.cr2,.cr3,.nef,.nrw,.orf,.raf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.raw,.crw,.srf,.sr2" class="visually-hidden-input">
             </label>
         </div>
     </div>
@@ -749,7 +749,7 @@
         <label class="btn btn--sm" for="uploadInputClean">
             <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
             Abrir
-            <input type="file" id="uploadInputClean" accept="image/*" class="visually-hidden-input">
+            <input type="file" id="uploadInputClean" accept="image/*,.tif,.tiff,.dng,.arw,.cr2,.cr3,.nef,.nrw,.orf,.raf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.raw,.crw,.srf,.sr2" class="visually-hidden-input">
         </label>
         <button class="btn btn--confirm btn--sm" id="cleanExportBtn" type="button">
             <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
@@ -817,6 +817,9 @@
                         <button class="tool" id="stopCamera">Cancelar</button>
                         <button class="tool primary" id="snap"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Capturar</button>
                     </div>
+                    <button id="minimap" type="button" aria-label="Minimapa" title="Arrastra el marco para moverte por la foto" hidden>
+                        <canvas id="mapPhoto" aria-hidden="true"></canvas><span id="mapFrame"></span>
+                    </button>
                     <div id="labels"><b id="originalCode">Original</b><b id="activeCode"></b></div>
                     <div id="divider" role="slider" tabindex="0" aria-label="División entre original y realce"
                          aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span>‹ ›</span></div>

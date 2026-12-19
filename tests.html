@@ -20,10 +20,8 @@
 <body>
 <h1>ArqueoStretch — tests de worker.js</h1>
 <p class="sub">
-    Pruebas de cálculo, importación de parámetros y exportación de calcos PNG. Sin
-    dependencias ni build, igual que el resto del proyecto: abre este archivo
-    con el mismo servidor local que la app (<code>python -m http.server 8000</code>)
-    y entra en <code>/tests.html</code>.
+    Pruebas de cálculo, importación de parámetros y exportación de calcos PNG.
+    La prueba de revelado DNG requiere la versión con LibRaw y aislamiento entre orígenes.
 </p>
 <div id="results"></div>
 <div id="summary"></div>
@@ -297,6 +295,69 @@ test("JSON antiguo, imagen incompatible, valores inválidos y filtros estructura
         assert(rejected, 'Se aceptó un análisis inválido');
     }
 });
+
+import { ImageLoader } from './js/image-loader.js';
+
+// Carta de prueba sin miniatura. El DNG contiene solo el mosaico Bayer,
+// de modo que no se puede aprobar la prueba leyendo un JPEG incrustado.
+function testPhoto(raw) {
+    const w = 256, h = 192, start = 1024;
+    const buffer = new ArrayBuffer(start + w*h*2);
+    const v = new DataView(buffer);
+    const short = (p,x) => v.setUint16(p,x,true);
+    const long = (p,x) => v.setUint32(p,x,true);
+    short(0,0x4949); short(2,42); long(4,8);
+    let at = 10, extra = 512;
+    function tag(id,type,values) {
+        const unit = [0,1,1,2,4,8,1,1,2,4,8][type];
+        short(at,id); short(at+2,type);
+        long(at+4,values.length / (unit === 8 ? 2 : 1));
+        let p = at+8;
+        if (unit*values.length > 4) {
+            long(p,extra); p = extra;
+            extra += Math.ceil(Math.min(4,unit)*values.length/4)*4;
+        }
+        for (const x of values) {
+            if (unit === 1) v.setUint8(p,x);
+            else if (unit === 2) short(p,x);
+            else long(p,x);
+            p += Math.min(unit,4);
+        }
+        at += 12;
+    }
+    const ascii = s => [...new TextEncoder().encode(s+'\0')];
+    tag(254,4,[0]); tag(256,4,[w]); tag(257,4,[h]); tag(258,3,[16]);
+    tag(259,3,[1]); tag(262,3,[raw ? 32803 : 1]);
+    tag(271,2,ascii('Test')); tag(272,2,ascii('Bayer'));
+    tag(273,4,[start]); tag(274,3,[raw ? 1 : 6]); tag(277,3,[1]);
+    tag(278,4,[h]); tag(279,4,[2*w*h]); tag(284,3,[1]);
+    if (raw) {
+        tag(33421,3,[2,2]); tag(33422,1,[0,1,1,2]);
+        tag(50706,1,[1,4,0,0]); tag(50707,1,[1,1,0,0]);
+        tag(50708,2,ascii('Test Bayer')); tag(50710,1,[0,1,2]); tag(50711,3,[1]);
+        tag(50714,3,[0]); tag(50717,4,[65535]);
+        tag(50721,10,[1,1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,1,1]);
+        tag(50728,5,[1,1,1,1,1,1]); tag(50778,3,[21]);
+    }
+    short(8,(at-10)/12);
+    for (let i=0;i<w*h;i++) short(start+2*i,(i%w)*257);
+    return new File([buffer],raw ? 'test.dng' : 'test.tif');
+}
+
+for (const raw of [false, true]) {
+    if (raw && !crossOriginIsolated) continue;
+    await workerTest(raw ? 'Revelado DNG Bayer sin JPEG' : 'TIFF gris de 16 bits con rotación y sin MIME', async () => {
+        const {bitmap,source} = await ImageLoader.processUploadedFile(testPhoto(raw));
+        const {width:w, height:h} = bitmap;
+        assert(source.type === 'image/png' && (raw ? w===256 && h===192 : w===192 && h===256), 'Dimensiones');
+        const ctx = new OffscreenCanvas(w,h).getContext('2d');
+        ctx.drawImage(bitmap,0,0);
+        bitmap.close();
+        const sample = (x,y) => ctx.getImageData(x,y,1,1).data[1];
+        if (raw) assert(sample(200,80) > sample(30,80), 'Gradiente RAW');
+        else assert(sample(20,21)===21 && sample(120,250)===250, 'Escala de grises');
+    });
+}
 
 /* -------------------------------------------------------------------------
  * Render

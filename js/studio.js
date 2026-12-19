@@ -1,3 +1,4 @@
+import { initMinimap } from './minimap.js';
 import { initGuide } from './guide.js';
 import { initLanguage } from './language.js';
 import { arrangeComparison } from './layout.js';
@@ -48,6 +49,7 @@ export function initStudio() {
     bindLayout();
     bindCameraPreview();
     bindPixelView();
+    initMinimap();
     // En móvil el gesto de pellizco permite ampliar sin abrir el panel.
     // Dos toques restablecen el encuadre sin cambiar el filtro.
     let lastTap = 0;

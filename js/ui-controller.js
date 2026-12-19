@@ -584,24 +584,31 @@ export const UIController = {
         });
 
         // --- Carga de imágenes ---
-        const handleFileUpload = async (e) => {
-            const file = e.target.files[0];
-            // Resetear el valor permite volver a elegir el MISMO archivo:
-            // antes el evento change no se disparaba la segunda vez.
-            e.target.value = '';
+        let pendingImport;
+        const openFile = async file => {
             if (!file) return;
-
+            pendingImport?.abort();
+            const request = pendingImport = new AbortController();
             this.updateStatus("Abriendo", "busy");
             try {
-                const { bitmap, telemetry } = await ImageLoader.processUploadedFile(file);
+                const { bitmap, telemetry, source, label } = await ImageLoader.processUploadedFile(
+                    file, request.signal, msg => {
+                        if (!request.signal.aborted) Toast.show(msg, 'info', 0);
+                    });
+                if (request.signal.aborted) { bitmap.close(); return; }
                 el('telSize').textContent = telemetry.size;
-                // El propio archivo se guarda como fuente: pesa lo que pesa
-                // comprimido, no lo que ocuparía descomprimido, y permite
-                // exportar a resolución completa sin retener la imagen entera.
-                this.loadBitmapIntoPipeline(bitmap, file);
+                this.loadBitmapIntoPipeline(bitmap, source);
+                if (label) Toast.show(label, 'ok', 4500);
             } catch (err) {
-                this.updateStatus(err.message, "error");
+                if (!request.signal.aborted) this.updateStatus(err.message, "error");
+            } finally {
+                if (pendingImport === request) pendingImport = null;
             }
+        };
+        const handleFileUpload = e => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            return openFile(file);
         };
 
         el('uploadInput').addEventListener('change', handleFileUpload);
@@ -623,7 +630,7 @@ export const UIController = {
 
         const fileFromDrag = (e) => {
             const item = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-            return (item && item.type.startsWith('image/')) ? item : null;
+            return ImageLoader.accepts(item) ? item : null;
         };
 
         dropTarget.addEventListener('dragenter', (e) => {
@@ -655,17 +662,11 @@ export const UIController = {
                 return;
             }
 
-            this.updateStatus("Abriendo", "busy");
-            try {
-                const { bitmap, telemetry } = await ImageLoader.processUploadedFile(file);
-                el('telSize').textContent = telemetry.size;
-                this.loadBitmapIntoPipeline(bitmap, file);
-            } catch (err) {
-                this.updateStatus(err.message, "error");
-            }
+            await openFile(file);
         });
 
         el('captureBtn').addEventListener('click', async () => {
+            if (pendingImport) { pendingImport.abort(); Toast.hide(); }
             const video = el('videoPreview');
 
             if (!CameraController.isActive) {

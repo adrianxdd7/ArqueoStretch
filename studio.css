@@ -568,3 +568,24 @@ body[data-view=compare] #studio #rail {
     #studio #cameraActions .tool { padding-inline:5px; font-size:12px; }
     #studio #liveFilter { max-width:90px; }
 }
+
+/* Navegación sobre la foto completa, fuera del lienzo que se exporta. */
+#minimap {
+    position:absolute; bottom:14px; left:14px; z-index:8; display:block;
+    padding:0; border:1px solid #ffffff85; border-radius:9px; overflow:hidden;
+    touch-action:none; cursor:crosshair; background:#161617;
+    box-shadow:0 2px 12px #0007; opacity:.87;
+}
+#minimap[hidden], .camera-on #minimap, [data-view=compare] #minimap,
+.focused #minimap, .studio #scene:has(#roiOverlay.drawing) #minimap { display:none; }
+#minimap:hover, #minimap:focus-visible, #minimap:active { opacity:1; }
+#mapPhoto { display:block; width:auto; height:auto; max-width:min(142px,20vw); max-height:min(132px,18vh); }
+#mapFrame {
+    position:absolute; box-shadow:0 0 0 200px #100a086b,inset 0 0 0 1px #35130e99;
+    border:2px solid #fff9f3; cursor:grab; border-radius:2px;
+}
+#minimap:active #mapFrame { cursor:grabbing; }
+@media (max-width:860px), (pointer:coarse) {
+    #minimap { left:9px; bottom:9px; border-radius:6px; }
+    #mapPhoto { max-width:min(94px,21vw); max-height:min(94px,12vh); }
+}
