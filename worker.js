@@ -99,7 +99,7 @@ function handleProcess(data) {
             throw new Error("Los datos de la imagen están incompletos.");
         }
 
-        const constants = computeConstants(imgData.data, w, h, filter, targetStd, roi);
+        const constants = data.constants ?? computeConstants(imgData.data, w, h, filter, targetStd, roi);
 
         const dstUint8 = new Uint8ClampedArray(numPixels * 4);
         applyConstants(imgData.data, dstUint8, numPixels, constants, 4, null);
@@ -136,15 +136,18 @@ function handleShapeCompute(data) {
         const shapeConstants = computeShapeConstants(imgData.data, w, h, regions);
 
         const probability = new Uint8Array(numPixels);
-        let nPintura = 0, nAmbiguous = 0;
+        let nPintura = 0, nAmbiguous = 0, nUnknown = 0;
         for (let i = 0; i < numPixels; i++) {
             const s = i * 4;
             const p = pigmentProbability(shapeConstants, imgData.data[s], imgData.data[s + 1], imgData.data[s + 2]);
+            // Cero en la máscara de trabajo queda por debajo de todo umbral (1–99 %).
+            if (p === null) { nUnknown++; continue; }
             const p255 = Math.round(255 * p);
             probability[i] = p255;
             if (p255 >= 128) nPintura++;
             if (Math.abs(p - 0.5) <= AMBIGUITY_BAND) nAmbiguous++;
         }
+        shapeConstants.nUnknown = nUnknown;
         shapeConstants.nPintura = nPintura;
         shapeConstants.nAmbiguous = nAmbiguous;
         shapeConstants.nTotal = numPixels;
@@ -330,7 +333,7 @@ async function handleShapeExport(job, bitmap, W, H, report) {
 }
 
 async function handleShapeExportPlain(job, bitmap, W, H, report) {
-    const { jobId, kind, shapeConstants, shapeThreshold, colorConstants } = job;
+    const { jobId, kind, shapeConstants, shapeThreshold } = job;
     if (!shapeConstants) throw new Error("Todavía no se ha calculado la clasificación pintura/soporte.");
 
     const isSilhouette = (kind === 'shape_silhouette');
@@ -346,11 +349,7 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
     const png = new PngWriter(W, H, isSilhouette);
     const outRow = new Uint8Array(W * channels);
     const stripOut = new Uint8Array(W * stripRows * channels);
-    // El clasificador se entrenó sobre la imagen ya realzada, no sobre el
-    // RGB en bruto del archivo: hay que reproducir aquí la misma
-    // transformación de color antes de clasificar cada píxel, igual que
-    // hace la exportación normal de la imagen procesada.
-    const transformed = colorConstants ? new Uint8ClampedArray(W * stripRows * 4) : null;
+    // Entrenamiento y exportación usan el RGB original, independiente del realce.
 
     for (let y0 = 0; y0 < H; y0 += stripRows) {
         const rows = Math.min(stripRows, H - y0);
@@ -360,18 +359,10 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
         ctx.drawImage(bitmap, 0, y0, W, rows, 0, 0, W, rows);
         const src = ctx.getImageData(0, 0, W, rows).data;
 
-        let classifyInput = src;
-        if (colorConstants) {
-            applyConstants(src, transformed, W * rows, colorConstants, 4, null);
-            classifyInput = transformed;
-        }
-
         if (isSilhouette) {
-            // classifyInput decide qué es pintura; src conserva el color
-            // real de la foto para pintarlo dentro de la silueta.
-            applyShapeSilhouette(classifyInput, src, stripOut, W * rows, shapeConstants, shapeThreshold, channels);
+            applyShapeSilhouette(src, stripOut, W * rows, shapeConstants, shapeThreshold, channels);
         } else {
-            applyShapeProbability(classifyInput, stripOut, W * rows, shapeConstants, channels);
+            applyShapeProbability(src, stripOut, W * rows, shapeConstants, channels);
         }
 
         for (let r = 0; r < rows; r++) {
@@ -410,7 +401,7 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
  * pipeline.
  */
 async function handleShapeExportCleaned(job, bitmap, W, H, report) {
-    const { jobId, shapeConstants, shapeThreshold, morphRadius, previewWidth, colorConstants } = job;
+    const { jobId, shapeConstants, shapeThreshold, morphRadius, previewWidth } = job;
     if (!shapeConstants) throw new Error("Todavía no se ha calculado la clasificación pintura/soporte.");
 
     const resScale = (previewWidth > 0) ? (W / previewWidth) : 1;
@@ -423,10 +414,7 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error("No se pudo preparar el lienzo de trabajo.");
 
-    // El clasificador se entrenó sobre la imagen ya realzada: hay que
-    // reproducir aquí la misma transformación antes de decidir qué píxel
-    // entra en la máscara, igual que en la variante sin limpieza.
-    const transformed = colorConstants ? new Uint8ClampedArray(W * stripRows * 4) : null;
+    // Entrenamiento y exportación usan el RGB original, independiente del realce.
 
     // --- Pasada 1: construir la máscara binaria completa ---
     const t = shapeThreshold;
@@ -438,18 +426,12 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
         ctx.drawImage(bitmap, 0, y0, W, rows, 0, 0, W, rows);
         const src = ctx.getImageData(0, 0, W, rows).data;
 
-        let classifyInput = src;
-        if (colorConstants) {
-            applyConstants(src, transformed, W * rows, colorConstants, 4, null);
-            classifyInput = transformed;
-        }
-
         for (let r = 0; r < rows; r++) {
             const rowOff = (y0 + r) * W;
             for (let x = 0; x < W; x++) {
                 const s = (r * W + x) * 4;
-                const prob = pigmentProbability(shapeConstants, classifyInput[s], classifyInput[s + 1], classifyInput[s + 2]);
-                mask[rowOff + x] = (prob >= t) ? 255 : 0;
+                const prob = pigmentProbability(shapeConstants, src[s], src[s + 1], src[s + 2]);
+                mask[rowOff + x] = (prob !== null && prob >= t) ? 255 : 0;
             }
         }
         report('analizando', (y0 + rows) / H * 0.4);

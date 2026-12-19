@@ -5,9 +5,25 @@
 import { el } from './dom.js';
 
 export const HistogramController = {
-    // Se muestrea 1 de cada 4 píxeles: el histograma sale visualmente idéntico
-    // y se evita bloquear la interfaz ~100 ms en cada recálculo.
-    STEP: 4,
+    // Muestra del resultado renderizado, después de los niveles y los filtros GPU.
+    // Evita descargar una textura de muchos megapíxeles en cada movimiento.
+    STEP: 1,
+    schedule() {
+        clearTimeout(this.timer);
+        if (!el('histogramCanvas')?.clientWidth) return;
+        this.timer = setTimeout(() => {
+            const src = el('canvasView');
+            if (!src.width || !src.height || !el('histogramCanvas').clientWidth) return;
+            const sample = document.createElement('canvas');
+            const ratio = Math.min(1, 960 / Math.max(src.width, src.height));
+            sample.width = Math.max(1, Math.round(src.width * ratio));
+            sample.height = Math.max(1, Math.round(src.height * ratio));
+            const ctx = sample.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(src, 0, 0, sample.width, sample.height);
+            this.draw(ctx.getImageData(0, 0, sample.width, sample.height));
+        }, 90);
+    },
 
     draw(imageData) {
         if (!imageData || imageData.width === 0 || imageData.height === 0) return;
@@ -59,15 +75,15 @@ export const HistogramController = {
         ctx.clearRect(0, 0, w, h);
         const binWidth = w / 256;
 
-        // Relleno cian de falso color, con la cresta marcada un tono por
+        // Relleno del color del icono, con la cresta marcada un tono por
         // encima para que la forma del histograma se lea de un vistazo.
-        ctx.fillStyle = "rgba(69, 167, 159, 0.42)";
+        ctx.fillStyle = "rgba(176, 42, 42, 0.68)";
         for (let i = 0; i < 256; i++) {
             const binHeight = (hist[i] / maxVal) * (h - 2);
             if (binHeight > 0) ctx.fillRect(i * binWidth, h - binHeight, Math.max(binWidth, 0.6), binHeight);
         }
 
-        ctx.strokeStyle = "rgba(98, 201, 191, 0.9)";
+        ctx.strokeStyle = "rgba(255, 152, 144, 0.95)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         for (let i = 0; i < 256; i++) {

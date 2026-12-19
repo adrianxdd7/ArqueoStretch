@@ -4,6 +4,7 @@
 // =========================================================================
 import { el } from './dom.js';
 import { percentToValue, valueToPercent } from './intensity-scale.js';
+import { readAnalysis } from './analysis-parameters.js';
 import { VALID_FILTERS } from './filters.js';
 import { paintRange, clampToSlider } from './sliders.js';
 import { Dialog } from './dialog.js';
@@ -35,13 +36,19 @@ export const UIController = {
     reloadingSameImage: false,
     intensityTimer: null,
 
-    QUALITY_KEY: 'arqueostretch_preview_quality',
+    // Las preferencias de la versión antigua imponían una vista reducida en PC.
+    get QUALITY_KEY() {
+        return matchMedia('(pointer: coarse)').matches
+            ? 'arqueostretch_preview_quality' : 'arqueostretch_desktop_quality';
+    },
 
     QUALITY_LEVELS: {
         baja:        1200000,
         equilibrada: 2500000,
         alta:        5000000,
-        maxima:      12000000
+        maxima:      12000000,
+        // Reserva margen para el original, los resultados y las texturas.
+        get native() { return navigator.deviceMemory && navigator.deviceMemory < 8 ? 32000000 : 64000000; }
     },
 
     /**
@@ -58,7 +65,7 @@ export const UIController = {
         const esTactil = window.matchMedia('(pointer: coarse)').matches;
 
         if (!esTactil) {
-            return (nucleos >= 8 || memoria >= 8) ? 'alta' : 'equilibrada';
+            return 'native';
         }
 
         // Safari no expone deviceMemory, así que en iPhone hay que juzgar por
@@ -83,18 +90,17 @@ export const UIController = {
     /**
      * RESOLUCIÓN DE TRABAJO
      *
-     * Lo que se ve en pantalla es una previsualización: la pantalla no tiene
-     * más de dos o tres millones de píxeles, así que procesar más para
-     * mostrarlo no aporta nada y sí gasta memoria y tiempo.
-     *
-     * Esto NO limita la calidad. Al exportar, las constantes calculadas
+     * Conservar el original permite inspección 1:1 en escritorio.
+     * En equipos táctiles prima la respuesta del visor.
+     * Al exportar, las constantes calculadas
      * aquí se aplican al archivo original a resolución completa, por bandas,
      * dentro del worker. Es como trabaja Lightroom: la vista y el
      * histograma salen de una previsualización, y la exportación aplica las
      * matemáticas al archivo original.
      */
     get PREVIEW_MAX_PIXELS() {
-        return this.QUALITY_LEVELS[this.getPreviewQuality()];
+        const pixels = this.QUALITY_LEVELS[this.getPreviewQuality()];
+        return matchMedia('(pointer: coarse)').matches ? Math.min(pixels, 12000000) : pixels;
     },
 
     // La intensidad se guarda como valor efectivo del algoritmo (igual que en
@@ -188,6 +194,8 @@ export const UIController = {
 
         // La cámara ya no se enciende sola: al arrancar no hay nada que ver,
         // así que se explica qué hacer.
+        const nativeMP = matchMedia('(pointer: coarse)').matches ? 12 : this.QUALITY_LEVELS.native / 1000000;
+        el('previewQuality').querySelector('[value=native]').textContent = 'Original · hasta ' + nativeMP + ' Mpx';
         el('previewQuality').value = this.getPreviewQuality();
         this.updatePreviewReadout(0, 0);
 
@@ -195,9 +203,7 @@ export const UIController = {
         Toast.show("Abre una imagen o usa la cámara para empezar.", "info", 0);
         this.updateStatus("Listo", "ok");
 
-        if (window.innerWidth <= 600) {
-            document.body.classList.add('clean-screen');
-        }
+
     },
 
     showFatalError(title, detail) {
@@ -245,7 +251,7 @@ export const UIController = {
      * nada, y un algoritmo inexistente producía una imagen de basura en
      * silencio.
      */
-    applyConfigObject(cfg) {
+    applyConfigObject(cfg, { constants = null, roi } = {}) {
         if (!cfg || typeof cfg !== 'object') {
             this.updateStatus("La configuración recibida no es válida.", "error");
             return false;
@@ -279,7 +285,11 @@ export const UIController = {
         this.updateLevelLabels();
         this.updateInterfaceLabels();
         this.syncPresetUI();
-        this.dispatchProcessing();
+        if (roi !== undefined) {
+            const { width, height } = this.currentOriginalData;
+            RoiSelector.restore(roi, true, width, height);
+        }
+        this.dispatchProcessing(constants);
         return true;
     },
 
@@ -303,7 +313,7 @@ export const UIController = {
             el('wrapperSimple').classList.add('hidden');
             manualBtn.classList.remove('hidden');
             el('filterSelect').value = this.currentAlgMode;
-            if (this.currentProcessedData) HistogramController.draw(this.currentProcessedData);
+            if (this.currentProcessedData) HistogramController.schedule();
         } else {
             el('wrapperSimple').classList.remove('hidden');
             manualBtn.classList.add('hidden');
@@ -546,12 +556,15 @@ export const UIController = {
             if (!file) return;
             try {
                 const data = JSON.parse(await file.text());
-                const cfg = (data && data.processing) ? data.processing : data;
-                if (this.applyConfigObject(cfg)) {
-                    this.updateStatus("Parámetros cargados desde el archivo.", "ok", { toast: true });
+                const analysis = readAnalysis(data, this.sourceSize, this.currentOriginalData);
+                if (this.applyConfigObject(analysis.cfg, analysis)) {
+                    const status = analysis.constants
+                        ? "Realce restaurado. Comprueba que usas la misma fotografía."
+                        : "Parámetros cargados desde el archivo.";
+                    this.updateStatus(status, "ok", { toast: true });
                 }
             } catch (err) {
-                this.updateStatus("No se pudo leer el archivo de parámetros.", "error");
+                this.updateStatus(err instanceof SyntaxError ? "JSON no válido." : err.message, "error", { toast: true });
             }
         });
 
@@ -571,24 +584,31 @@ export const UIController = {
         });
 
         // --- Carga de imágenes ---
-        const handleFileUpload = async (e) => {
-            const file = e.target.files[0];
-            // Resetear el valor permite volver a elegir el MISMO archivo:
-            // antes el evento change no se disparaba la segunda vez.
-            e.target.value = '';
+        let pendingImport;
+        const openFile = async file => {
             if (!file) return;
-
+            pendingImport?.abort();
+            const request = pendingImport = new AbortController();
             this.updateStatus("Abriendo", "busy");
             try {
-                const { bitmap, telemetry } = await ImageLoader.processUploadedFile(file);
+                const { bitmap, telemetry, source, label } = await ImageLoader.processUploadedFile(
+                    file, request.signal, msg => {
+                        if (!request.signal.aborted) Toast.show(msg, 'info', 0);
+                    });
+                if (request.signal.aborted) { bitmap.close(); return; }
                 el('telSize').textContent = telemetry.size;
-                // El propio archivo se guarda como fuente: pesa lo que pesa
-                // comprimido, no lo que ocuparía descomprimido, y permite
-                // exportar a resolución completa sin retener la imagen entera.
-                this.loadBitmapIntoPipeline(bitmap, file);
+                this.loadBitmapIntoPipeline(bitmap, source);
+                if (label) Toast.show(label, 'ok', 4500);
             } catch (err) {
-                this.updateStatus(err.message, "error");
+                if (!request.signal.aborted) this.updateStatus(err.message, "error");
+            } finally {
+                if (pendingImport === request) pendingImport = null;
             }
+        };
+        const handleFileUpload = e => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            return openFile(file);
         };
 
         el('uploadInput').addEventListener('change', handleFileUpload);
@@ -610,7 +630,7 @@ export const UIController = {
 
         const fileFromDrag = (e) => {
             const item = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-            return (item && item.type.startsWith('image/')) ? item : null;
+            return ImageLoader.accepts(item) ? item : null;
         };
 
         dropTarget.addEventListener('dragenter', (e) => {
@@ -642,17 +662,11 @@ export const UIController = {
                 return;
             }
 
-            this.updateStatus("Abriendo", "busy");
-            try {
-                const { bitmap, telemetry } = await ImageLoader.processUploadedFile(file);
-                el('telSize').textContent = telemetry.size;
-                this.loadBitmapIntoPipeline(bitmap, file);
-            } catch (err) {
-                this.updateStatus(err.message, "error");
-            }
+            await openFile(file);
         });
 
         el('captureBtn').addEventListener('click', async () => {
+            if (pendingImport) { pendingImport.abort(); Toast.hide(); }
             const video = el('videoPreview');
 
             if (!CameraController.isActive) {
@@ -661,7 +675,9 @@ export const UIController = {
                 // El botón dice lo que hace en cada momento, en vez de pedir
                 // al usuario que recuerde que el primer toque no captura.
                 el('captureBtnLabel').textContent = 'Capturar';
-                Toast.show("Cámara activa. Pulsa Capturar cuando lo tengas encuadrado.", "ok", 5000);
+                Toast.show(document.body.classList.contains('studio')
+                    ? "Elige un filtro para probar el realce en vivo (beta)."
+                    : "Cámara activa. Pulsa Capturar cuando lo tengas encuadrado.", "ok", 3500);
                 return;
             }
 
@@ -702,8 +718,10 @@ export const UIController = {
         // usuario deje de arrastrar.
         el('intensitySlider').addEventListener('input', () => {
             this.updateIntensityLabel();
+            this.currentConstants = null;
             clearTimeout(this.intensityTimer);
             this.intensityTimer = setTimeout(() => this.dispatchProcessing(), 120);
+            this.syncExportButton();
         });
 
         // --- Ver el original manteniendo pulsado ---
@@ -719,6 +737,7 @@ export const UIController = {
         const startHold = (e) => {
             if (!this.currentOriginalData) return;
             if (e.type === 'touchstart') touchStartY = e.touches[0].clientY;
+            document.body.classList.add('show-original');
             this.isHoldingOriginal = true;
             marcarComparando(true);
             WebGL2Pipeline.invalidateTexture();
@@ -732,6 +751,7 @@ export const UIController = {
 
         const endHold = () => {
             if (!this.isHoldingOriginal) return;
+            document.body.classList.remove('show-original');
             this.isHoldingOriginal = false;
             marcarComparando(false);
             WebGL2Pipeline.invalidateTexture();
@@ -839,6 +859,7 @@ export const UIController = {
         let w = srcW, h = srcH;
         let esPrevia = false;
         const objetivo = this.PREVIEW_MAX_PIXELS;
+        // La descarga siempre recorre la fuente original.
 
         if (w * h > objetivo) {
             const factor = Math.sqrt(objetivo / (w * h));
@@ -865,7 +886,21 @@ export const UIController = {
         this.currentConstants = null;
         this.isHoldingOriginal = false;
         ShapeExtractor.reset();
-        TrainingMarker.reset();
+        const previous = this.reloadingSameImage && this.currentOriginalData;
+        if (!previous) TrainingMarker.reset();
+        else {
+            // Pasar a 1:1 conserva las zonas de entrenamiento dibujadas a mano.
+            TrainingMarker.setMode(null);
+            const sx = w / previous.width, sy = h / previous.height;
+            for (const regions of Object.values(TrainingMarker.regions)) {
+                for (const region of regions) {
+                    region.x = Math.min(w - 1, Math.round(region.x * sx));
+                    region.y = Math.min(h - 1, Math.round(region.y * sy));
+                    region.w = Math.min(w - region.x, Math.max(1, Math.round(region.w * sx)));
+                    region.h = Math.min(h - region.y, Math.max(1, Math.round(region.h * sy)));
+                }
+            }
+        }
 
         // Al recargar la MISMA imagen con otra resolución de trabajo, la
         // selección sigue siendo válida: solo hay que reescalar sus
@@ -920,7 +955,9 @@ export const UIController = {
             RoiSelector.restoreScaled(roiPrevio.roi, roiPrevio.escala, roiPrevio.activa, w, h);
         }
 
+        if (previous) TrainingMarker.redraw();
         this.updatePreviewReadout(w, h);
+        window.dispatchEvent(new Event('as:photo'));
 
         if (!this.isLabMode) this.applyPresetValues(); else this.dispatchProcessing();
         bitmap.close();
@@ -958,11 +995,15 @@ export const UIController = {
         }
     },
 
-    dispatchProcessing() {
+    dispatchProcessing(constants = null) {
+        clearTimeout(this.intensityTimer);
+        this.intensityTimer = null;
         if (!this.currentOriginalData) return;
         const filterValue = this.getActiveFilter();
         const targetStd = percentToValue(el('intensitySlider').value, filterValue);
-        ProcessingController.dispatch(this.currentOriginalData, filterValue, targetStd, RoiSelector.getActiveRoi());
+        window.dispatchEvent(new Event('as:filter'));
+        ProcessingController.dispatch(this.currentOriginalData, filterValue, targetStd, RoiSelector.getActiveRoi(), constants);
+        this.syncExportButton();
     },
 
     getRenderParams() {
@@ -987,6 +1028,7 @@ export const UIController = {
         if (!this.currentProcessedData || this.isHoldingOriginal) return;
         const p = this.getRenderParams();
         WebGL2Pipeline.render(this.currentProcessedData, p.glFilterMode, p.levels, p.filterAmount);
+        HistogramController.schedule();
     },
 
     // Dibuja el resultado procesado ignorando el estado de "ver original".
@@ -1004,6 +1046,7 @@ export const UIController = {
         el('valWhite').textContent = el('sliderWhite').value;
         ['sliderBlack', 'sliderGamma', 'sliderWhite'].forEach(paintRange);
         this.updateIntensityLabel();
+        window.dispatchEvent(new Event('as:levels'));
     },
 
     /**
@@ -1011,7 +1054,22 @@ export const UIController = {
      * Los errores y avisos se muestran además sobre el visor, porque el panel
      * de telemetría está oculto en pantalla limpia.
      */
+    syncExportButton() {
+        const button = el('saveBtn');
+        if (!button || !this.currentOriginalData) return;
+        const filter = this.getActiveFilter();
+        const waiting = !!this.intensityTimer || (filter !== 'dog' && filter !== 'unsharp_mask' &&
+            this.currentConstants?.filter !== filter);
+        button.disabled = waiting || ExportManager.exporting;
+        if (button.hasAttribute('aria-busy') !== waiting) {
+            if (waiting) button.setAttribute('aria-busy', 'true');
+            else button.removeAttribute('aria-busy');
+            button.lastChild.textContent = waiting ? 'Calculando…' : 'Exportar';
+        }
+    },
+
     updateStatus(msg, kind, opts) {
+        this.syncExportButton();
         const node = el('telStatus');
         if (node) node.textContent = msg;
 

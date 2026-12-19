@@ -1,9 +1,7 @@
 /* ArqueoStretch - service worker
  *
- * Permite usar la aplicación sin conexión, que es lo normal en cuevas y
- * abrigos. Estrategia "stale-while-revalidate": se sirve al instante lo que
- * hay en caché y, en paralelo, se descarga la versión nueva para la próxima
- * vez. Así funciona sin cobertura sin quedarse anclada a una versión vieja.
+ * El HTML y los módulos se renuevan juntos al cambiar APP_VERSION.
+ * Una caché por versión evita mezclar el visor nuevo con workers antiguos.
  */
 
 // APP_VERSION viene de version.js: una sola cifra que mantener al día,
@@ -17,13 +15,28 @@ const ASSETS = [
     './styles.css',
     './version.js',
     './app.js',
+    './studio.css',
+    './js/studio.js',
+    './js/guide.js',
+    './js/language.js',
+    './js/translations.js',
+    './js/layout.js',
+    './js/refine.js',
+    './js/proofs.js',
+    './worker/proofs.js?isolated=1',
     './js/dom.js',
     './js/intensity-scale.js',
     './js/filters.js',
+    './js/analysis-parameters.js',
     './js/sliders.js',
     './js/dialog.js',
     './js/toast.js',
     './js/image-loader.js',
+    './js/minimap.js',
+    './worker/photo-import.js',
+    './worker/tiff.js',
+    './vendor/raw/libraw.js',
+    './vendor/raw/libraw.wasm',
     './js/webgl-pipeline.js',
     './js/resizer-controller.js',
     './js/camera-controller.js',
@@ -37,7 +50,7 @@ const ASSETS = [
     './js/export-manager.js',
     './js/shape-extractor.js',
     './js/ui-controller.js',
-    './worker.js',
+    './worker.js?isolated=1',
     './worker/linalg.js',
     './worker/color-space.js',
     './worker/stretch.js',
@@ -60,7 +73,7 @@ self.addEventListener('install', (event) => {
         caches.open(CACHE_NAME).then((cache) =>
             // Se añaden uno a uno: si falta un archivo opcional (un icono, por
             // ejemplo) la instalación no se cae entera.
-            Promise.all(ASSETS.map((url) => cache.add(url).catch(() => null)))
+            Promise.all(ASSETS.map((url) => cache.add(new Request(url, { cache: "reload" })).catch(() => null)))
         ).then(() => self.skipWaiting())
     );
 });
@@ -69,31 +82,24 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
             .then((keys) => Promise.all(
-                keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+                keys.filter((key) => key.startsWith('arqueostretch-v') && key !== CACHE_NAME).map((key) => caches.delete(key))
             ))
             .then(() => self.clients.claim())
     );
 });
 
+const assetURLs = new Set(ASSETS.map(path => new URL(path, self.location.href).href));
+
 self.addEventListener('fetch', (event) => {
     const request = event.request;
-
-    if (request.method !== 'GET') return;
-
-    const url = new URL(request.url);
-    if (url.origin !== self.location.origin) return;
-
-    event.respondWith(
-        caches.match(request).then((cached) => {
-            const network = fetch(request).then((response) => {
-                if (response && response.status === 200 && response.type === 'basic') {
-                    const copy = response.clone();
-                    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-                }
-                return response;
-            }).catch(() => cached);
-
-            return cached || network;
-        })
-    );
+    if (request.method !== 'GET' || !assetURLs.has(request.url)) return;
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+        const hit = await cache.match(request);
+        if (hit) return hit;
+        const response = await fetch(request);
+        if (response.status === 200 && response.type === 'basic') {
+            await cache.put(request, response.clone()).catch(() => {});
+        }
+        return response;
+    }));
 });

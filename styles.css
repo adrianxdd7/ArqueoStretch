@@ -8,14 +8,10 @@
 
    De ahí tres decisiones que atraviesan el archivo:
 
-   1. El cromo es desaturado a propósito. Una interfaz con color altera la
-      percepción del pigmento que se está analizando: es la razón por la que
-      Lightroom o Capture One son grises. El color solo aparece donde el
-      color es un dato (las muestras de pigmento de los presets).
+   1. Las superficies son neutras para facilitar la lectura del pigmento.
 
-   2. El acento es cian de falso color, no ocre. Es el color característico
-      de una imagen estirada, y da el máximo contraste frente a los rojos y
-      ocres de la roca, así que la interfaz nunca se confunde con la imagen.
+   2. El acento de los controles usa el rojo de la figura del icono original.
+      Los textos pequeños sobre fondo oscuro usan un tono más claro.
 
    3. La imagen no lleva marco. Ni borde, ni sombra, ni esquinas redondeadas.
       Flota en negro puro. La separación entre "imagen" y "controles" se hace
@@ -43,14 +39,15 @@
     --chalk-2: #a0a0aa;
     --chalk-3: #71717d;
 
-    /* Acento: cian de falso color */
-    --teal: #45a79f;
-    --teal-hi: #62c9bf;
-    --teal-dim: rgba(69, 167, 159, 0.14);
+    /* Rojo de la figura del icono original. */
+    --pigment: #b02a2a;
+    --teal: var(--pigment);
+    --teal-hi: #ff9890;
+    --teal-dim: rgba(176, 42, 42, 0.23);
 
     /* Semánticos */
-    --confirm: #4b9e6a;
-    --confirm-hi: #57b579;
+    --confirm: #b02a2a;
+    --confirm-hi: #c63838;
     --warn: #c99a4a;
     --danger: #c0564e;
     --danger-hi: #d0655c;
@@ -591,7 +588,7 @@ label:has(.visually-hidden-input:focus-visible) {
 .btn--primary {
     background: var(--teal);
     border-color: var(--teal);
-    color: #06201e;
+    color: #fff;
     font-weight: 600;
 }
 
@@ -607,7 +604,7 @@ label:has(.visually-hidden-input:focus-visible) {
 .btn--confirm {
     background: var(--confirm);
     border-color: var(--confirm);
-    color: #05190e;
+    color: #fff;
     font-weight: 600;
 }
 
@@ -852,7 +849,7 @@ label:has(.visually-hidden-input:focus-visible) {
     top: 1px;
     width: 6px;
     height: 9px;
-    border: solid #06201e;
+    border: solid white;
     border-width: 0 1.8px 1.8px 0;
     transform: rotate(42deg);
 }

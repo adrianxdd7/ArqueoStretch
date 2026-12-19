@@ -96,7 +96,8 @@ export const WebGL2Pipeline = {
         // Ninguna previsualización puede superar este tamaño en ninguna de
         // sus dos dimensiones, o la textura falla y no se dibuja nada. En
         // móviles antiguos suele ser 4096; en equipos de sobremesa, 16384.
-        this.maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+        this.maxTextureSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),
+            gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS)) || 4096;
 
         const uniformKeys = ["uResolution", "uFilterMode", "uLevels", "uFilterAmount"];
         uniformKeys.forEach(key => {

@@ -94,12 +94,21 @@ export const ExportManager = {
             return;
         }
 
+        const filter = UIController.getActiveFilter();
+        if (UIController.intensityTimer || (filter !== 'dog' && filter !== 'unsharp_mask' &&
+            UIController.currentConstants?.filter !== filter)) {
+            UIController.updateStatus("Espera a que termine el cálculo antes de exportar.", "warn");
+            return;
+        }
         this.exporting = true;
         el('saveBtn').disabled = true;
 
         try {
+            // Congelar los parámetros antes de esperar a la compresión del PNG.
+            const parameters = exportJson ? this.buildParameters() : null;
+            const name = this.getFileName('json');
             if (exportImg) await this.exportImage();
-            if (exportJson) this.exportParameters();
+            if (parameters) this.downloadBlob(parameters, name);
             UIController.updateStatus("Exportado", "ok", { toast: true });
         } catch (err) {
             UIController.updateStatus("No se pudo completar la exportación: " + (err.message || err), "error");
@@ -192,7 +201,7 @@ export const ExportManager = {
         });
     },
 
-    exportParameters() {
+    buildParameters() {
         const config = UIController.getActiveConfig();
         const k = UIController.currentConstants;
 
@@ -208,10 +217,7 @@ export const ExportManager = {
             date: new Date().toISOString()
         };
 
-        // Las constantes exactas que se aplicaron. Con ellas, el resultado
-        // es reproducible píxel a píxel por cualquiera, aunque cambie la
-        // versión del programa o el muestreo estadístico.
-        if (k) {
+        if (k && k.filter === config.filter) {
             metadata.derivedConstants = {
                 means: k.m,
                 matrix: k.M,
@@ -238,7 +244,6 @@ export const ExportManager = {
             metadata.geolocation = coords || { note: "Solicitadas por el usuario, pero no disponibles al exportar." };
         }
 
-        const blob = new Blob([JSON.stringify(metadata, null, 4)], { type: "application/json" });
-        this.downloadBlob(blob, this.getFileName('json'));
+        return new Blob([JSON.stringify(metadata, null, 4)], { type: "application/json" });
     }
 };

@@ -20,6 +20,7 @@
     <link rel="apple-touch-icon" href="icon-512.png">
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="studio.css">
 </head>
 <body>
 
@@ -103,6 +104,9 @@
         <symbol id="i-github" viewBox="0 0 16 16">
             <path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
         </symbol>
+        <symbol id="i-layout" viewBox="0 0 16 16"><rect x="1.5" y="2" width="13" height="12" rx="2"/><path d="M10 2v12M2 6h8"/></symbol>
+        <symbol id="i-split" viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="10" rx="2"/><path d="M8 1v14"/></symbol>
+        <symbol id="i-lens" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="4.8"/><path d="M10 10l4.3 4.3"/></symbol>
     </defs>
 </svg>
 
@@ -121,11 +125,12 @@
 
         <header class="masthead">
             <div>
-                <h1 class="masthead__title">ArqueoStretch</h1>
+                <h1 class="masthead__title"><img src="favicon.svg" alt="" width="34" height="34">ArqueoStretch</h1>
                 <p class="masthead__sub">Realce de pigmento y microrrelieve en fotografía de arte rupestre</p>
             </div>
             <div class="masthead__meta">
-                <span class="version" id="versionLabel">v0.8</span>
+                <button id="returnStudio" type="button" class="btn btn--sm">Volver a la nueva interfaz</button>
+                <span class="version" id="versionLabel"></span>
                 <a class="repo-link" href="https://github.com/adrianxdd7/ArqueoStretch" target="_blank" rel="noopener noreferrer">
                     <svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>
                     GitHub
@@ -143,7 +148,7 @@
             <button class="segmented__btn" id="tabProfesional" role="tab" aria-selected="false" type="button">Profesional</button>
         </div>
 
-        <button class="btn btn--block" id="cleanScreenBtn" type="button">
+        <button class="btn btn--block" aria-label="Pantalla limpia" title="Pantalla limpia" id="cleanScreenBtn" type="button">
             <svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg>
             Pantalla limpia
         </button>
@@ -201,7 +206,7 @@
             <label class="btn" id="uploadLabel" for="uploadInput">
                 <svg class="icon icon--lg" aria-hidden="true"><use href="#i-image"/></svg>
                 Abrir imagen
-                <input type="file" id="uploadInput" accept="image/*" class="visually-hidden-input">
+                <input type="file" id="uploadInput" accept="image/*,.tif,.tiff,.dng,.arw,.cr2,.cr3,.nef,.nrw,.orf,.raf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.raw,.crw,.srf,.sr2" class="visually-hidden-input">
             </label>
         </div>
     </div>
@@ -331,11 +336,12 @@
                         <option value="baja">Rápida — 1,2 Mpx</option>
                         <option value="equilibrada">Equilibrada — 2,5 Mpx</option>
                         <option value="alta">Alta — 5 Mpx</option>
-                        <option value="maxima">Máxima — 12 Mpx</option>
+                        <option value="maxima">Alta ampliada — 12 Mpx</option>
+                        <option value="native">Original · hasta 32 Mpx</option>
                     </select>
                     <p class="field__hint" id="previewQualityHint">
-                        Solo afecta a lo que ves y a la velocidad de los controles. La exportación
-                        en PNG usa siempre el original completo.
+                        La vista original depende del límite de la tarjeta gráfica. Las vistas reducidas
+                        pueden cambiar la estimación del realce. El PNG se calcula sobre la foto completa.
                     </p>
                 </div>
             </section>
@@ -343,7 +349,9 @@
             <section class="panel pro-card" id="histogramUI">
                 <div class="panel__head">
                     <span class="eyebrow">Luminancia</span>
+                    <small>Muestra del visor</small>
                 </div>
+                <p class="field__hint">La media indica el brillo de la imagen. σ mide cuánto varía ese brillo. Mín. y máx. van de negro (0) a blanco (255).</p>
                 <canvas class="histogram" id="histogramCanvas" role="img" aria-label="Histograma de luminancia de la imagen procesada"></canvas>
                 <div class="stats">
                     <div class="stat"><span class="stat__key">MEDIA</span><span class="stat__val" id="lblMean">—</span></div>
@@ -576,7 +584,7 @@
                         <article class="manual__entry">
                             <h4 class="manual__title">Extraer forma (calco)</h4>
                             <div class="manual__term">Qué hace</div>
-                            <p>Clasificador supervisado de máxima verosimilitud (Montero Ruiz et al., 1998; Rogerio-Candelera &amp; Élez Villar, Altamira): marcas zonas de pintura y de soporte que conoces con certeza, se modela cada clase como una gaussiana en RGB, y cada píxel se clasifica según a cuál de las dos se parece más. El resultado es una probabilidad continua entre 0 y 1, no una decisión de sí o no.</p>
+                            <p>Clasificador supervisado de máxima verosimilitud (Montero Ruiz et al., 1998; Rogerio-Candelera &amp; Élez Villar, Altamira): marcas zonas de pintura y de soporte que conoces con certeza, se modela cada clase como una gaussiana en RGB, y cada píxel se clasifica según a cuál de las dos se parece más. El modelo devuelve una probabilidad relativa entre 0 y 1. Los colores a más de 4 unidades de distancia de Mahalanobis de ambas clases quedan sin clasificar.</p>
                             <div class="manual__term">Para qué sirve</div>
                             <p>Mapa de probabilidad para publicar junto al calco, silueta recortada con fondo transparente, y contorno vectorial en SVG para pasar a un programa de vectores.</p>
                             <div class="manual__term">Límites</div>
@@ -615,12 +623,9 @@
                     <span class="eyebrow">Extraer forma</span>
                 </div>
                 <p class="field__hint">
-                    Clasificador supervisado: marca zonas de pintura y de soporte que
-                    conozcas con certeza, y cada píxel se clasifica según a cuál de las
-                    dos clases se parece más. No es una decisión nítida por píxel, sino
-                    una probabilidad continua entre ambas — el umbral de abajo es una
-                    elección tuya, no del algoritmo, y queda documentado en cada
-                    exportación.
+                    Marca ejemplos de pintura y de soporte. Los colores alejados de
+                    ambas muestras quedan sin clasificar y aparecen en gris en el mapa
+                    PNG. Elige el umbral para la silueta y el contorno.
                 </p>
 
                 <div class="field">
@@ -672,7 +677,7 @@
                         <span class="slider-block__value" id="shapeThresholdValue">50 %</span>
                     </div>
                     <input class="range" type="range" id="shapeThreshold" min="1" max="99" step="1" value="50">
-                    <p class="field__hint">Corte sobre la probabilidad de pintura del clasificador: por encima del umbral, se considera pintura. No es un corte arbitrario sobre un agrupamiento genérico — es la confianza real de la clasificación entrenada. Ajústalo mirando el mapa de calor.</p>
+                    <p class="field__hint">Se incluyen los píxeles clasificados que alcanzan el umbral. La probabilidad mide parecido con tus muestras y no confirma la presencia de pigmento.</p>
                 </div>
 
                 <hr class="divider">
@@ -744,7 +749,7 @@
         <label class="btn btn--sm" for="uploadInputClean">
             <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
             Abrir
-            <input type="file" id="uploadInputClean" accept="image/*" class="visually-hidden-input">
+            <input type="file" id="uploadInputClean" accept="image/*,.tif,.tiff,.dng,.arw,.cr2,.cr3,.nef,.nrw,.orf,.raf,.rw2,.pef,.srw,.rwl,.3fr,.iiq,.raw,.crw,.srf,.sr2" class="visually-hidden-input">
         </label>
         <button class="btn btn--confirm btn--sm" id="cleanExportBtn" type="button">
             <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
@@ -756,6 +761,134 @@
         </button>
     </div>
 </div>
+
+<template id="studioTemplate">
+    <main id="studio" aria-label="ArqueoStretch">
+        <header class="studio-top">
+            <div class="top-group">
+                <div class="wordmark"><img alt="" src="favicon.svg"><span>ArqueoStretch</span></div>
+                <div id="sources"></div>
+            </div>
+            <nav id="views" class="glass" aria-label="Vista">
+                <button data-view="edit">Realce</button>
+                <button data-view="compare">Comparar</button>
+                <button data-view="trace" title="Calco experimental">Calco <small>Beta</small></button>
+            </nav>
+            <div class="top-group">
+                <button class="tool" id="tutorial">Tutorial</button>
+                <label id="langPicker" title="Idioma">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/>
+                    </svg>
+                    <span id="langCode" aria-hidden="true">ES</span>
+                    <select id="language" data-language aria-label="Idioma" translate="no">
+                        <option value="es" lang="es">Español</option>
+                        <option value="gl" lang="gl">Galego</option>
+                        <option value="pt" lang="pt-PT">Português</option>
+                        <option value="ca" lang="ca">Català</option>
+                        <option value="en" lang="en">English</option>
+                        <option value="fr" lang="fr">Français</option>
+                        <option value="it" lang="it">Italiano</option>
+                        <option value="de" lang="de">Deutsch</option>
+                    </select>
+                </label>
+                <button class="tool" id="reference" aria-label="Información" title="Información"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
+                <button class="tool" id="customize" aria-label="Personalizar interfaz" title="Personalizar interfaz"><svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg></button>
+                <button class="tool primary" id="download" aria-label="Exportar"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Exportar</span></button>
+            </div>
+        </header>
+        <div class="workspace">
+            <div class="photo-col">
+                <div id="scene">
+                    <div class="welcome">
+                        <span class="release-number" data-version translate="no"></span>
+                        <div class="stamp"><img alt="" src="favicon.svg"></div>
+                        <h1>ArqueoStretch</h1>
+                        <p>Realce de pigmentos y grabados en arte rupestre</p>
+                        <div class="open-actions">
+                            <button class="tool primary" id="openPhoto"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Abrir fotografía</button>
+                            <button class="tool glass" id="takePhoto"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Cámara</button>
+                        </div>
+                        <small>Procesamiento local · Tus fotos se quedan en tu dispositivo</small>
+                        <button class="tool" id="introGuide">¿Primera vez? Ver tutorial</button>
+                    </div>
+                    <canvas id="liveCanvas" hidden></canvas>
+                    <div id="cameraActions" class="glass">
+                        <select id="liveFilter" aria-label="Filtro de cámara en vivo" title="Realce en vivo · Experimental"><option value="">Original</option></select>
+                        <button class="tool" id="stopCamera">Cancelar</button>
+                        <button class="tool primary" id="snap"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Capturar</button>
+                    </div>
+                    <button id="minimap" type="button" aria-label="Minimapa" title="Arrastra el marco para moverte por la foto" hidden>
+                        <canvas id="mapPhoto" aria-hidden="true"></canvas><span id="mapFrame"></span>
+                    </button>
+                    <div id="labels"><b id="originalCode">Original</b><b id="activeCode"></b></div>
+                    <div id="divider" role="slider" tabindex="0" aria-label="División entre original y realce"
+                         aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span>‹ ›</span></div>
+                    <div id="lens"></div>
+                </div>
+                <div id="tools">
+                    <div id="zoomSlot"></div>
+                    <button class="tool" id="pixelView" aria-label="Un píxel de la foto por píxel de pantalla" title="Ver píxeles originales">1:1</button>
+                    <div class="glass" id="actions">
+                        <button class="tool" id="divide"><svg class="icon" aria-hidden="true"><use href="#i-split"/></svg>Dividir</button>
+                        <button class="tool" id="loupe"><svg class="icon" aria-hidden="true"><use href="#i-lens"/></svg>Lupa</button>
+                        <button class="tool" id="focusMode" aria-label="Ocultar controles" title="Ocultar controles"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+                    </div>
+                    <div class="glass" id="countButtons" aria-label="Vistas simultáneas">
+                        <button class="tool" data-count="2">Dos</button><button class="tool" data-count="4">Cuatro</button>
+                    </div>
+                    <button class="tool" id="adjust" aria-label="Ajustes"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Ajustes</span></button>
+                </div>
+            </div>
+            <div id="railHandle" role="separator" aria-label="Ancho del panel de filtros" aria-orientation="vertical" aria-controls="rail" tabindex="0" title="Arrastra para cambiar el ancho. Doble clic para restablecer."></div>
+            <aside id="rail" class="glass">
+                <div class="filter-head"><strong>Filtros</strong><button class="tool" id="fitProofs" title="Ajustar todas las miniaturas al tamaño del panel">Ajustar al panel</button><button class="tool" id="panelAdjust"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Ajustes</button></div>
+                <div id="proofs" aria-label="Vista aproximada de cada filtro"></div>
+                <div id="power"></div>
+                <button class="tool" id="region"><svg class="icon" aria-hidden="true"><use href="#i-crop"/></svg>Zona de cálculo</button>
+                <div id="compareInfo">Zoom vinculado · Vistas previas</div>
+            </aside>
+            <aside id="traceSlot" class="glass" aria-label="Calco experimental"></aside>
+        </div>
+        <button id="leaveFocus" class="tool glass" aria-label="Mostrar controles"><svg class="icon" aria-hidden="true"><use href="#i-fit"/></svg></button>
+        <dialog id="guide" aria-labelledby="guideTitle" aria-describedby="guideText">
+            <div class="guide-highlight" hidden></div>
+            <div class="guide-card">
+                <div class="guide-row"><span id="guideProgress"></span><button class="tool" id="guideExit" aria-label="Cerrar tutorial"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+                <div aria-live="polite"><h2 id="guideTitle"></h2><p id="guideText"></p></div>
+                <div class="guide-row"><button class="tool" id="guideOpen">Abrir fotografía</button><button class="tool" id="guidePrev">Anterior</button><button class="tool primary" id="guideNext">Siguiente</button></div>
+            </div>
+        </dialog>
+        <div id="shade" hidden></div>
+        <aside id="sheet" class="glass" hidden aria-label="Opciones">
+            <div class="sheet-head"><strong id="sheetTitle"></strong><button class="tool" id="closeSheet" aria-label="Cerrar"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+            <div class="sheet-content">
+                <div id="appearance">
+                    <div class="field"><label for="side" class="field__label">Posición de los filtros en escritorio</label>
+                        <select class="select" id="side"><option value="right">Derecha</option><option value="left">Izquierda</option><option value="bottom">Abajo</option></select>
+                    </div>
+                    <div class="field"><label for="size" class="field__label">Tamaño de las miniaturas</label>
+                        <select class="select" id="size"><option value="fit">Ajustar todos los filtros al panel</option><option value="standard">Normal</option><option value="large">Grande</option></select>
+                    </div>
+                    <label class="check"><input id="names" type="checkbox" checked>Mostrar descripciones de los filtros</label>
+                    <label class="check"><input id="opaque" type="checkbox">Reducir transparencias</label>
+                    <button class="tool" id="resetLook">Restablecer apariencia</button>
+                    <a href="#clasica" id="classic">Volver a la interfaz clásica</a>
+                </div>
+                <div id="referenceSlot">
+                    <div class="info-links">
+                        <span class="release-number" data-version translate="no"></span>
+                        <button id="infoGuide" class="tool">Tutorial</button>
+                        <a class="tool" href="https://github.com/adrianxdd7/ArqueoStretch" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>GitHub ↗</a>
+                    </div>
+                    <h3>Guía de filtros</h3>
+                </div>
+                <div id="adjustments"></div>
+                <div id="downloadSlot"></div>
+            </div>
+        </aside>
+    </main>
+</template>
 
 <script src="version.js" defer></script>
 <script type="module" src="app.js"></script>

@@ -4,7 +4,6 @@
 // =========================================================================
 import { UIController } from './ui-controller.js';
 import { WebGL2Pipeline } from './webgl-pipeline.js';
-import { HistogramController } from './histogram-controller.js';
 import { ShapeExtractor } from './shape-extractor.js';
 import { Toast } from './toast.js';
 
@@ -28,7 +27,7 @@ export const ProcessingController = {
 
         try {
             if (this.worker) this.worker.terminate();
-            this.worker = new Worker('worker.js', { type: 'module' });
+            this.worker = new Worker('worker.js?isolated=1', { type: 'module' });
         } catch (err) {
             UIController.showFatalError(
                 "No se pudo iniciar el procesador de imagen.",
@@ -48,15 +47,16 @@ export const ProcessingController = {
         return true;
     },
 
-    dispatch(originalData, filterValue, targetStd, roi) {
+    dispatch(originalData, filterValue, targetStd, roi, constants = null) {
         if (!originalData || !this.worker) return;
 
+        UIController.currentConstants = null;
         // Los filtros de GPU no pasan por el worker.
         if (filterValue === 'dog' || filterValue === 'unsharp_mask') {
+            this.pending = null;
             UIController.currentProcessedData = originalData;
             WebGL2Pipeline.invalidateTexture();
             UIController.requestWebGLRender();
-            if (UIController.isLabMode) HistogramController.draw(UIController.currentProcessedData);
             UIController.updateStatus("Listo", "ok");
             return;
         }
@@ -65,7 +65,7 @@ export const ProcessingController = {
         // petición más reciente en vez de encolarlas todas. Mover el slider
         // generaba decenas de recálculos completos por segundo.
         if (this.busy) {
-            this.pending = { originalData, filterValue, targetStd, roi };
+            this.pending = { originalData, filterValue, targetStd, roi, constants };
             return;
         }
 
@@ -78,7 +78,7 @@ export const ProcessingController = {
         this.worker.postMessage({
             imgData: { width: originalData.width, height: originalData.height, data: bufferCopy },
             filter: filterValue,
-            targetStd: targetStd,
+            targetStd, constants,
             version: this.imageVersion,
             roi: roi || null
         }, [bufferCopy.buffer]);
@@ -143,11 +143,14 @@ export const ProcessingController = {
             if (!this.pending) return;
             const job = this.pending;
             this.pending = null;
-            this.dispatch(job.originalData, job.filterValue, job.targetStd, job.roi);
+            this.dispatch(job.originalData, job.filterValue, job.targetStd, job.roi, job.constants);
         };
 
-        // Resultado de una imagen anterior: se descarta.
-        if (e.data.version !== this.imageVersion) { runPending(); return; }
+        // Un resultado atrasado no debe sobrescribir un JSON recién abierto
+        // ni el cambio a un filtro estructural mientras el worker estaba ocupado.
+        const active = UIController.getActiveFilter();
+        if (this.pending || UIController.intensityTimer || active === 'dog' ||
+            active === 'unsharp_mask' || e.data.version !== this.imageVersion) { runPending(); return; }
 
         if (e.data.error) {
             UIController.updateStatus("No se pudo procesar la imagen: " + e.data.error, "error");
@@ -170,7 +173,6 @@ export const ProcessingController = {
 
         if (!UIController.isHoldingOriginal) {
             UIController.requestWebGLRender();
-            if (UIController.isLabMode) HistogramController.draw(UIController.currentProcessedData);
         }
 
         runPending();

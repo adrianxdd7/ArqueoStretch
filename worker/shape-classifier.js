@@ -18,7 +18,7 @@
 // elimina el ruido del todo y una frontera nítida esconde esa
 // incertidumbre en vez de mostrarla. El umbral para un contorno o una
 // silueta sigue siendo una decisión de quien exporta, no del clasificador,
-// y por eso se guarda siempre junto a los demás parámetros.
+// y queda indicado en el nombre de la silueta y del contorno.
 // =========================================================================
 
 import { jacobiEigenDecomposition } from './linalg.js';
@@ -134,25 +134,33 @@ export function computeShapeConstants(data, w, h, regions) {
     };
 }
 
-function classLogLikelihood(cls, r, g, b) {
+function distanceSquared(cls, r, g, b) {
     const d1 = r - cls.mean[0], d2 = g - cls.mean[1], d3 = b - cls.mean[2];
     const ic = cls.invCov;
-    const mahalanobisSq =
-        d1 * (ic[0][0] * d1 + ic[0][1] * d2 + ic[0][2] * d3) +
+    return d1 * (ic[0][0] * d1 + ic[0][1] * d2 + ic[0][2] * d3) +
         d2 * (ic[1][0] * d1 + ic[1][1] * d2 + ic[1][2] * d3) +
         d3 * (ic[2][0] * d1 + ic[2][1] * d2 + ic[2][2] * d3);
-    return -0.5 * mahalanobisSq - 0.5 * cls.logDet;
 }
 
+// Criterio de rechazo heurístico en el espacio RGB de cada clase.
+// Si ambas muestras quedan lejos, el cociente por sí solo engaña:
+// dos verosimilitudes diminutas pueden producir un resultado cercano a 1.
+const MAX_DISTANCE_SQUARED = 4 ** 2;
+
 /**
+ * Devuelve null si el color queda fuera de ambas clases.
  * Probabilidad continua (0–1) de que un píxel sea pigmento: el cociente de
  * verosimilitudes de las dos gaussianas entrenadas, con prioris iguales
  * (no se asume de antemano que la pintura ocupe más o menos área que el
  * soporte). 0,5 es el punto de máxima ambigüedad entre ambas clases.
  */
 export function pigmentProbability(shape, r, g, b) {
-    const logLPintura = classLogLikelihood(shape.classes.pintura, r, g, b);
-    const logLSoporte = classLogLikelihood(shape.classes.soporte, r, g, b);
+    const { pintura, soporte } = shape.classes;
+    const dp = distanceSquared(pintura, r, g, b);
+    const ds = distanceSquared(soporte, r, g, b);
+    if (Math.min(dp, ds) > MAX_DISTANCE_SQUARED) return null;
+    const logLPintura = -0.5 * (dp + pintura.logDet);
+    const logLSoporte = -0.5 * (ds + soporte.logDet);
     return 1 / (1 + Math.exp(logLSoporte - logLPintura));
 }
 
@@ -175,6 +183,11 @@ export function applyShapeProbability(srcData, dst, count, shape, dstChannels) {
         const s = i * 4;
         const prob = pigmentProbability(shape, srcData[s], srcData[s + 1], srcData[s + 2]);
         const d = i * dstChannels;
+        if (prob === null) {
+            dst[d] = dst[d + 1] = dst[d + 2] = 128; // sin clasificar
+            if (dstChannels === 4) dst[d + 3] = 255;
+            continue;
+        }
         dst[d] = Math.round(HEATMAP_LOW[0] + (HEATMAP_HIGH[0] - HEATMAP_LOW[0]) * prob);
         dst[d + 1] = Math.round(HEATMAP_LOW[1] + (HEATMAP_HIGH[1] - HEATMAP_LOW[1]) * prob);
         dst[d + 2] = Math.round(HEATMAP_LOW[2] + (HEATMAP_HIGH[2] - HEATMAP_LOW[2]) * prob);
@@ -192,7 +205,7 @@ export function applyShapeSilhouette(srcData, dst, count, shape, threshold, dstC
         const s = i * 4;
         const prob = pigmentProbability(shape, srcData[s], srcData[s + 1], srcData[s + 2]);
         const d = i * dstChannels;
-        const inside = prob >= threshold;
+        const inside = prob !== null && prob >= threshold;
         dst[d] = srcData[s]; dst[d + 1] = srcData[s + 1]; dst[d + 2] = srcData[s + 2];
         dst[d + 3] = inside ? 255 : 0;
     }

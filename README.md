@@ -50,24 +50,72 @@ modo avión. Cuando vuelvas a tener conexión, se actualiza sola.
 
 ## Cómo se usa
 
-1. **Abre una imagen** o usa la cámara.
-2. **Elige el pigmento que buscas.** En modo simple cada preset lleva una
-   muestra del color al que se ajusta el realce: rojo óxido, rojo lavado,
-   amarillo, carbón, grabados, etc.
-3. **Dibuja una zona de cálculo** (modo profesional). Si encuadras solo la
-   pintura, el realce se ajusta a esos colores en lugar de al conjunto de la
-   roca. Suele ser la diferencia entre ver un trazo y no verlo. Los píxeles
-   quemados por el sol y los completamente negros se descartan solos.
-4. **Ajusta la intensidad** con el control deslizante, de 0 a 100 %.
-5. **Mantén pulsado «comparar»** para ver el original y volver.
-6. **Exporta.**
+**Abrir** y el arrastre al visor aceptan también TIFF y RAW de cámara.
+Al ampliar, el minimapa muestra la foto original y enmarca la parte visible.
+Pulsa un punto o arrastra el marco para desplazarte. También admite las flechas
+del teclado. Desaparece al encajar la foto y queda fuera de las exportaciones.
 
-**Pantalla limpia** oculta toda la interfaz y deja solo la imagen y la tira de
-pigmentos. Es la vista para trabajar delante del panel.
+- **TIFF** clásico por bandas, primera página, gris o RGB, 8 o 16 bits enteros
+  sin signo, canales intercalados, con o sin alfa. Admite ambas ordenaciones
+  de bytes, orientación, predictor horizontal, LZW, Deflate y PackBits.
+  Se asume sRGB. No se convierte el perfil ICC incrustado.
+- **RAW** mediante [libraw-wasm](https://github.com/ybouane/LibRaw-Wasm)
+  y [LibRaw](https://www.libraw.org/). Se revela el sensor con el balance
+  de blancos de la cámara y salida sRGB. La compatibilidad con DNG, CR2,
+  CR3, NEF, ARW, RAF y otros depende del modelo y la compresión.
+- El motor trabaja en RGB de **8 bits por canal**. Antes de calcular el realce,
+  se crea en memoria una copia PNG de trabajo a resolución completa, sin
+  metadatos de cámara. Se mantiene la exportación PNG/JPEG. La importación
+  admite hasta 100 Mpx y está sujeta a la memoria disponible en el dispositivo.
+  Los módulos se sirven desde la propia web y se guardan para uso sin conexión.
+
+**Tutorial** ofrece un recorrido de ocho pasos. Puedes abrir una fotografía
+en el primer paso para ver los controles sobre tu propia imagen. El icono
+**Información** reúne el tutorial, el enlace a GitHub y la guía de filtros.
+El selector de la barra superior cambia el idioma sin recargar la foto.
+Puedes elegir español, gallego, portugués de Portugal, catalán, inglés,
+francés, italiano o alemán. Las traducciones están incluidas en la web
+y se pueden usar sin conexión tras la primera carga.
+El idioma y las preferencias de la interfaz se guardan en este navegador.
+
+1. **Abre una fotografía**, arrástrala al visor o usa la cámara.
+2. En **Realce**, elige una de las doce miniaturas calculadas en tu dispositivo.
+   En móvil, desliza la tira de filtros y pellizca la foto para ampliar.
+   Un doble toque amplía o devuelve la foto a su encuadre inicial.
+3. Ajusta la intensidad. **Zona de cálculo** permite dibujar un recuadro que
+   queda marcado con un borde discontinuo semitransparente hasta pulsar
+   **Quitar zona**. En móvil está en **Ajustes**. En escritorio, **Ajustes**
+   abre un panel lateral con niveles, histograma y configuraciones.
+4. Mantén pulsado **Original** o usa **Dividir** para arrastrar la separación
+   entre original y realce. Con ratón en escritorio, **Lupa** revela el filtro
+   bajo el cursor sin cambiar la zona de cálculo.
+5. En **Comparar** elige dos o cuatro vistas. Cambia el filtro en cada
+   desplegable. Las vistas comparten intensidad, niveles, zoom y desplazamiento.
+   El mosaico adapta sus filas y columnas a la proporción de la foto y del visor.
+   **Usar** lleva ese filtro a Realce para ajustarlo o exportarlo.
+6. **Exportar** guarda el realce, el original o ambos. El mosaico es solo de
+   consulta. **Calco** sigue siendo experimental y tiene su propia exportación.
+
+La cámara permite ensayar en directo un filtro en el dispositivo. Esta opción
+experimental procesa fotogramas de hasta 512 píxeles por lado. Al capturar,
+se guarda el fotograma original del vídeo y se vuelve a calcular el realce.
+El detalle depende de la resolución de vídeo disponible.
+
+Las miniaturas y los mosaicos usan copias reducidas. Pueden diferir del visor,
+especialmente con texturas finas o selecciones pequeñas. Revisa siempre el
+resultado en Realce antes de guardarlo.
+
+En **Personalizar** puedes cambiar el tamaño de las muestras, ocultar sus
+descripciones y reducir transparencias. En escritorio también puedes mover el
+panel a la izquierda, a la derecha o abajo. Las preferencias se guardan en
+este navegador. Para probar el diseño anterior, selecciona **Volver a la
+interfaz clásica**. Para regresar con la misma foto, pulsa **Volver a la nueva interfaz**.
+
+Arrastra el separador lateral para cambiar el ancho del panel de filtros.
+Un doble clic recupera el ancho inicial. **Ajustar al panel** distribuye los doce
+filtros en la superficie disponible. **Información** explica cada filtro.
 
 ## Qué algoritmo elegir
-
-El modo simple ya elige por ti. Si trabajas en modo profesional:
 
 | Algoritmo | Para qué |
 |---|---|
@@ -90,14 +138,14 @@ El modo simple ya elige por ti. Si trabajas en modo profesional:
 
 Hay dos resoluciones distintas, y entender la diferencia evita malentendidos.
 
-**Lo que ves en pantalla es una previsualización.** Tu pantalla no tiene más de
-dos o tres millones de píxeles, así que procesar más para mostrarlo no aporta
-nada y sí gasta memoria y batería. El indicador bajo la imagen muestra la
-resolución del **original**.
+En escritorio se selecciona **Original** por defecto. **1:1** carga la resolución original si cabe y muestra cada
+píxel de la fotografía en un píxel físico de pantalla. Vuelve a pulsar para
+encuadrar. El porcentaje de zoom habitual toma como referencia la foto
+encajada en el visor. **Vista previa** indica la resolución de trabajo.
 
 **Al exportar en PNG se usa el archivo original entero**, a resolución completa.
-Sin reducción de calidad y sin límite práctico de tamaño: hay exportaciones
-verificadas de 100 megapíxeles usando 15 MB de memoria.
+El procesamiento por bandas reduce la memoria de trabajo. El tamaño máximo
+depende del dispositivo, del navegador y de la memoria disponible.
 
 En el panel **Vista previa** puedes elegir la resolución de trabajo:
 
@@ -106,7 +154,8 @@ En el panel **Vista previa** puedes elegir la resolución de trabajo:
 | Rápida | 1,2 Mpx | Móviles antiguos, o cuando los controles van lentos |
 | Equilibrada | 2,5 Mpx | Por defecto en la mayoría de móviles |
 | Alta | 5 Mpx | Ordenador, o móvil potente |
-| Máxima | 12 Mpx | Ordenador con memoria de sobra |
+| Alta ampliada | 12 Mpx | Limitar el consumo de memoria |
+| Original | Hasta 64 Mpx | Hasta 32 Mpx si el navegador indica menos de 8 GB de RAM. Hasta 12 Mpx en dispositivos táctiles. La GPU puede limitar las dimensiones |
 
 La aplicación elige un valor razonable la primera vez según tu dispositivo, y
 recuerda el que pongas tú. **No afecta a la calidad de lo que exportas**, solo a
@@ -114,16 +163,25 @@ la nitidez al ampliar mucho y a la fluidez de los controles.
 
 ## Exportación y reproducibilidad
 
-- **PNG**: resolución completa, sin pérdidas y sin límite de tamaño. Es la
+- **PNG**: resolución completa, sin pérdidas. Es la
   opción correcta para documentación.
 - **JPEG**: más ligero, pero con pérdidas y con un tope de tamaño impuesto por
   el navegador. Si la imagen no cabe, la aplicación te avisa.
 - **Comparativa lado a lado**: original y procesada en un solo archivo.
 - **Parámetros (`.json`)**: incluye el algoritmo, la intensidad, los niveles y
   **las constantes exactas que se aplicaron** (medias, matriz 3×3 y límites del
-  estiramiento). Con ese archivo tu resultado es reproducible píxel a píxel por
-  cualquiera, aunque cambie la versión del programa. Expórtalo siempre que el
-  material vaya a una publicación o a un informe.
+  estiramiento) en los filtros de color. Conserva también la foto original.
+
+Para recuperar el realce, abre primero la misma fotografía y después el JSON.
+La aplicación comprueba las dimensiones, pero dos fotos distintas pueden medir
+lo mismo. Reutiliza las constantes guardadas y adapta la zona de cálculo al
+tamaño de la vista previa. Si el archivo carece de constantes, vuelve a
+calcularlas. Cambiar la intensidad, el filtro o la selección inicia un cálculo
+nuevo. La decodificación de la imagen y los cambios de algoritmo entre
+versiones pueden afectar al resultado.
+
+El JSON guarda el realce. Para documentar el calco conserva por separado las
+zonas de entrenamiento, el mapa y los parámetros de corte y limpieza.
 
 También puedes generar un **código de configuración** (`ASW1:…`) para pasar los
 mismos ajustes a otra persona por mensaje, y guardar configuraciones con nombre
@@ -131,33 +189,26 @@ en tu navegador.
 
 ## Extraer forma (calco)
 
-En el panel **Extraer forma** (modo profesional), ArqueoStretch separa
-pintura de soporte. La forma en que lo hace responde a una idea concreta, no
-a una simplificación cómoda:
+En **Extraer forma**, marca varios ejemplos de pintura y de soporte. Incluye
+la variación de iluminación y textura que observes en cada clase. Evita mezclar
+ambas en el mismo recuadro.
 
-> Un calco tradicional separa lo que es pintura de lo que no lo es de forma
-> dicotómica. Trasladado al análisis digital, esa clasificación binaria es
-> poco realista: ninguna técnica de decorrelación —ni PCA ni ICA— elimina el
-> ruido del todo, así que forzar una frontera nítida entre pintura y soporte
-> esconde una incertidumbre que sigue ahí (Cerrillo Cuenca, 2024).
-
-Por eso la clasificación no es un sí/no. La aplicación proyecta la imagen a
-su espacio de componentes principales (PCA) y separa las muestras en dos
-grupos con k-medias, un método ya usado con este mismo fin (Cerrillo-Cuenca
-y Sepúlveda, 2015; Monna et al., 2022). Cada píxel se clasifica según su
-cercanía relativa a ambos centroides: un valor continuo entre 0 y 1, no una
-etiqueta.
-
-1. **Calcular clasificación.** Analiza la zona de cálculo (o toda la imagen,
-   si no has dibujado ninguna) y muestra qué porcentaje de la muestra se
-   agrupó como pintura. En encuadres muy cerrados sobre un motivo grande los
-   dos grupos pueden salir invertidos: revisa el mapa antes de exportar.
-2. **Mapa de probabilidad.** Un mapa de calor sobre la imagen: más opaco
-   cuanto más se parece un píxel a la pintura. Es el resultado más honesto,
-   porque no oculta la ambigüedad.
-3. **Umbral de corte.** Por encima de este valor, un píxel cuenta como
-   pintura. Es una decisión de quien exporta, no del algoritmo, y por eso
-   queda anotada en el nombre del archivo y puede documentarse aparte.
+1. **Calcular clasificación.** El clasificador supervisado estima una distribución
+   gaussiana para cada clase a partir de las muestras RGB de la vista previa
+   original. Las muestras son independientes del filtro de realce y de su zona
+   de cálculo. El modelo compara las verosimilitudes de cada píxel suponiendo
+   igual probabilidad inicial para las dos clases.
+2. **Mapa de probabilidad.** El resultado expresa el parecido relativo con las
+   muestras. Un valor alto por sí solo no demuestra que haya pigmento. El
+   indicador de ambigüedad cuenta los valores entre 0,35 y 0,65. Desde la
+   versión 0.11, si la distancia de Mahalanobis supera 4 en ambas clases,
+   el píxel queda **sin clasificar**. Es un criterio heurístico. Estos píxeles
+   aparecen en gris en el PNG del mapa y quedan fuera de la silueta y el
+   contorno incluso con el umbral mínimo. Revisa las muestras si faltan tonos.
+3. **Umbral de corte.** Se incluyen los píxeles clasificados que alcanzan el
+   umbral. La limpieza opcional aplica una apertura morfológica a la máscara.
+   Los nombres de la silueta y del SVG indican el umbral y, si corresponde,
+   el radio de limpieza en píxeles de la vista previa.
 4. **Exportación**, en tres formatos:
    - **Mapa de probabilidad (`.png`)**, a resolución completa.
    - **Silueta recortada (`.png`)**, con fondo transparente fuera del umbral.
@@ -181,8 +232,7 @@ nunca en un servidor. Puedes elegir la precisión: exacta (~1 m), reducida
 
 # Para modificarlo
 
-Es un proyecto **sin dependencias, sin compilación y sin backend**. Son archivos
-estáticos: se editan y ya está. No hay `npm install` ni `build`.
+La web es estática. El despliegue copia el módulo de revelado RAW y sus avisos desde npm.
 
 ## Estructura del proyecto
 
@@ -190,10 +240,15 @@ estáticos: se editan y ya está. No hay `npm install` ni `build`.
 |---|---|
 | `index.html` | Estructura de la página y el juego de iconos SVG |
 | `styles.css` | Todos los estilos, con las variables de diseño al principio |
+| `studio.css`, `js/studio.js`, `js/refine.js` | Distribución adaptable, paneles, división y lupa |
+| `js/guide.js`, `js/language.js`, `js/translations.js` | Tutorial guiado y traducciones locales |
+| `js/layout.js` | Distribución del mosaico según el tamaño de la foto y del visor |
+| `js/proofs.js`, `worker/proofs.js` | Miniaturas, mosaico sincronizado y cálculo de vistas reducidas |
 | `version.js` | Fuente única de `APP_VERSION`. La leen `app.js` y `sw.js` |
 | `app.js` | Punto de entrada (`<script type="module">`): arranca `UIController` y registra el service worker. La interfaz vive en `js/` |
 | `js/ui-controller.js` | Controlador principal: presets, modos, eventos, pipeline de carga de imagen |
 | `js/processing-controller.js` | Coordinación con `worker.js` (mensajes, cola, exportación) |
+| `js/analysis-parameters.js` | Validación de constantes del JSON y ajuste de la selección a la vista previa |
 | `js/export-manager.js` | Exportación de PNG/JPEG/JSON |
 | `js/shape-extractor.js` | Interfaz de extracción de forma: mapa de calor, umbral, contorno SVG |
 | `js/webgl-pipeline.js` | Shaders WebGL2 de la previsualización en vivo |
@@ -224,7 +279,16 @@ archivos, hay que actualizar las rutas en `index.html`, `sw.js` y en los
 los *web workers* y el acceso a la cámara en páginas servidas por `file://`. La
 aplicación lo detecta y te lo dice, pero conviene saberlo.
 
-Con Python instalado, desde la carpeta del proyecto:
+Para incluir RAW, instala Node y Python y ejecuta desde la raíz:
+
+```bash
+npm install
+npm run build
+python3 server.py
+```
+
+Para editar sin RAW basta con servir la carpeta directamente. El módulo
+WebAssembly de RAW necesita aislamiento entre orígenes (COOP y COEP).
 
 ```bash
 python3 -m http.server 8000
@@ -237,7 +301,7 @@ igual (`npx serve`, `php -S`, la extensión Live Server de VS Code…).
 
 El repositorio está conectado a Vercel: **cada cambio en `main` despliega
 automáticamente** en [arqueostretch.vercel.app](https://arqueostretch.vercel.app).
-No hay configuración de compilación porque no hace falta compilar nada.
+Vercel sirve `dist/` con los encabezados COOP y COEP de `vercel.json`.
 
 Si actualizas archivos y no ves los cambios, es el service worker sirviendo la
 versión en caché. Sube `APP_VERSION` en `version.js` (por ejemplo de `0.8` a
@@ -246,16 +310,11 @@ valor, así que ya no hay que tocar dos sitios por separado.
 
 ### Tests
 
-`tests.html` comprueba las funciones matemáticas puras de `worker/`
-(descomposición de Jacobi, no linealidad de CIELAB, CRC32 de los PNG,
-construcción de la LUT de niveles, pesos de cada espacio de color) contra
-valores conocidos, importándolas directamente como módulos. Sin framework ni
-dependencias: es una página más, servida igual que el resto. Con el servidor
-local ya levantado, entra en `http://localhost:8000/tests.html`.
-
-Sirve sobre todo para lo que ya avisa la sección de abajo: si tocas la
-aritmética del worker, esto detecta a la primera una regresión que antes solo
-se veía comparando píxel a píxel a ojo.
+Con el servidor local en marcha, abre `http://localhost:8000/tests.html`.
+Las pruebas comprueban las funciones matemáticas, la lectura del JSON y
+la clasificación con muestras sintéticas. También envían trabajos al worker
+real, decodifican los PNG y verifican los canales de color y transparencia
+con y sin limpieza. No requieren dependencias adicionales.
 
 ### Requisitos del navegador
 
@@ -278,13 +337,9 @@ De ahí:
    escribe. El worker no reserva ningún array del tamaño de la imagen.
 2. **La imagen se puede procesar por bandas horizontales**, una cada vez, con
    memoria constante. Eso es lo que permite exportar 100 Mpx sin ahogarse.
-3. **Las constantes se estiman sobre la previsualización y se reutilizan tal
-   cual en la exportación.** No es un atajo: la covarianza es una estimación
-   estadística y con dos millones de muestras el error sobre los autovectores
-   está en el orden del 0,07 %. Y reutilizarlas garantiza que el archivo
-   exportado sea exactamente lo que se vio en pantalla. Es como trabaja
-   Lightroom: la vista y el histograma salen de una previsualización, y la
-   exportación aplica las matemáticas al archivo original.
+3. **Las constantes se estiman en la vista previa y se reutilizan en la
+   exportación.** El muestreo depende de la resolución de trabajo y la zona
+   elegida. Guardar la matriz evita repetir esa estimación al abrir el JSON.
 
 Los filtros estructurales (diferencia de gaussianas y máscara de enfoque) sí
 dependen de los píxeles vecinos, así que las bandas se leen con un margen
@@ -334,9 +389,8 @@ Si vas a tocar el aspecto, estas reglas están ahí por un motivo:
   percepción del pigmento que se está analizando. Es la razón por la que
   Lightroom y Capture One son grises. El color solo aparece donde el color es un
   dato: las muestras de pigmento de los presets.
-- **El acento es cian, no ocre.** Un acento ocre competiría con los rojos de la
-  propia roca. El cian es el color característico de una imagen estirada por
-  descorrelación y da el máximo contraste frente al pigmento.
+- **El color de acento procede del icono original** (`#B02A2A`). La superficie
+  de la foto conserva un fondo neutro.
 - **La imagen no lleva marco.** Ni borde, ni sombra, ni esquinas redondeadas.
 - **Mayúsculas y espaciado de letras: solo en la familia monoespaciada**, que es
   la de etiquetas y lecturas numéricas.

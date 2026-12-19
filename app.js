@@ -9,12 +9,15 @@
 
 import { UIController } from './js/ui-controller.js';
 
+import { initStudio } from './js/studio.js';
+
 window.addEventListener('DOMContentLoaded', () => {
     UIController.init();
+    if (UIController.offscreenCanvas) initStudio();
 
     // Funcionamiento sin conexión: imprescindible para trabajo de campo en
     // cuevas y abrigos, donde no hay cobertura.
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-        navigator.serviceWorker.register('sw.js').catch(() => { /* sin conexión offline, la app sigue funcionando */ });
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* sin conexión offline, la app sigue funcionando */ });
     }
 });
