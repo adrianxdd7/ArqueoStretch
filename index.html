@@ -776,6 +776,22 @@
             </nav>
             <div class="top-group">
                 <button class="tool" id="tutorial">Tutorial</button>
+                <label id="langPicker" title="Idioma">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/>
+                    </svg>
+                    <span id="langCode" aria-hidden="true">ES</span>
+                    <select id="language" data-language aria-label="Idioma" translate="no">
+                        <option value="es" lang="es">Español</option>
+                        <option value="gl" lang="gl">Galego</option>
+                        <option value="pt" lang="pt-PT">Português</option>
+                        <option value="ca" lang="ca">Català</option>
+                        <option value="en" lang="en">English</option>
+                        <option value="fr" lang="fr">Français</option>
+                        <option value="it" lang="it">Italiano</option>
+                        <option value="de" lang="de">Deutsch</option>
+                    </select>
+                </label>
                 <button class="tool" id="reference" aria-label="Información" title="Información"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
                 <button class="tool" id="customize" aria-label="Personalizar interfaz" title="Personalizar interfaz"><svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg></button>
                 <button class="tool primary" id="download" aria-label="Exportar"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Exportar</span></button>
@@ -817,7 +833,7 @@
                     <div class="glass" id="countButtons" aria-label="Vistas simultáneas">
                         <button class="tool" data-count="2">Dos</button><button class="tool" data-count="4">Cuatro</button>
                     </div>
-                    <button class="tool" id="adjust"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>Ajustes</button>
+                    <button class="tool" id="adjust" aria-label="Ajustes"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Ajustes</span></button>
                 </div>
             </div>
             <div id="railHandle" role="separator" aria-label="Ancho del panel de filtros" aria-orientation="vertical" aria-controls="rail" tabindex="0" title="Arrastra para cambiar el ancho. Doble clic para restablecer."></div>
@@ -852,9 +868,6 @@
                     </div>
                     <label class="check"><input id="names" type="checkbox" checked>Mostrar descripciones de los filtros</label>
                     <label class="check"><input id="opaque" type="checkbox">Reducir transparencias</label>
-                    <div class="field"><label class="field__label" for="language">Idioma</label>
-                        <select class="select" id="language" data-language><option value="es">Español</option><option value="en">English</option></select>
-                    </div>
                     <button class="tool" id="resetLook">Restablecer apariencia</button>
                     <a href="#clasica" id="classic">Volver a la interfaz clásica</a>
                 </div>
@@ -862,7 +875,6 @@
                     <div class="info-links">
                         <button id="infoGuide" class="tool">Tutorial</button>
                         <a class="tool" href="https://github.com/adrianxdd7/ArqueoStretch" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>GitHub ↗</a>
-                        <select class="select" aria-label="Idioma" data-language><option value="es">Español</option><option value="en">English</option></select>
                     </div>
                     <h3>Guía de filtros</h3>
                 </div>

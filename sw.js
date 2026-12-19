@@ -21,6 +21,7 @@ const ASSETS = [
     './js/studio.js',
     './js/guide.js',
     './js/language.js',
+    './js/translations.js',
     './js/layout.js',
     './js/refine.js',
     './js/proofs.js',

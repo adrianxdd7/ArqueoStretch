@@ -38,10 +38,29 @@ import { fLab, fLabInv, xyz2rgbVal, spaceParams, MODE_YUV, MODE_YXX, MODE_RGB } 
 import { buildLevelsLut } from './worker/stretch.js';
 import { readAnalysis } from './js/analysis-parameters.js';
 import { computeShapeConstants, pigmentProbability } from './worker/shape-classifier.js';
+import { translate } from './js/language.js';
+import { languages, messages } from './js/translations.js';
 import { gridColumns } from './js/layout.js';
 import { crc32 } from './worker/png-writer.js';
 
 const results = [];
+
+test("Todos los idiomas tienen traducción para cada entrada", () => {
+    assert(languages.join() === 'en,gl,pt,ca,fr,it,de');
+    for (const [source, row] of Object.entries(messages)) {
+        assert(row.length === languages.length && row.every(s => s.trim() && !s.includes('undefined')), source);
+        assert(translate(source, 'es') === source);
+    }
+});
+
+test("El idioma conserva filtros y nombres y distingue singular y plural", () => {
+    assert(translate('1 zona', 'pt') === '1 área');
+    assert(translate('4 zonas', 'de') === '4 Bereiche');
+    assert(translate('YBR · Rojos', 'gl') === 'YBR · Vermellos');
+    assert(translate('Configuración "Rojos" guardada.', 'it').includes('«Rojos»'));
+    assert(translate('Guardar', 'ca') === 'Desa');
+    assert(translate('Busca el pigmento', 'fr') === 'Repérez le pigment');
+});
 
 test("Comparar aprovecha la anchura del visor con cuatro fotos verticales", () => {
     assert(gridColumns(4, 1338, 630, 672, 960) === 4);

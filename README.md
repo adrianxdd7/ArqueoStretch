@@ -53,7 +53,10 @@ modo avión. Cuando vuelvas a tener conexión, se actualiza sola.
 **Tutorial** ofrece un recorrido de ocho pasos. Puedes abrir una fotografía
 en el primer paso para ver los controles sobre tu propia imagen. El icono
 **Información** reúne el tutorial, el enlace a GitHub y la guía de filtros.
-En **Información** o **Personalizar** puedes cambiar entre español e inglés.
+El selector de la barra superior cambia el idioma sin recargar la foto.
+Puedes elegir español, gallego, portugués de Portugal, catalán, inglés,
+francés, italiano o alemán. Las traducciones están incluidas en la web
+y se pueden usar sin conexión tras la primera carga.
 El idioma y las preferencias de la interfaz se guardan en este navegador.
 
 1. **Abre una fotografía**, arrástrala al visor o usa la cámara.
@@ -220,7 +223,7 @@ estáticos: se editan y ya está. No hay `npm install` ni `build`.
 | `index.html` | Estructura de la página y el juego de iconos SVG |
 | `styles.css` | Todos los estilos, con las variables de diseño al principio |
 | `studio.css`, `js/studio.js`, `js/refine.js` | Distribución adaptable, paneles, división y lupa |
-| `js/guide.js`, `js/language.js` | Tutorial guiado y traducciones locales |
+| `js/guide.js`, `js/language.js`, `js/translations.js` | Tutorial guiado y traducciones locales |
 | `js/layout.js` | Distribución del mosaico según el tamaño de la foto y del visor |
 | `js/proofs.js`, `worker/proofs.js` | Miniaturas, mosaico sincronizado y cálculo de vistas reducidas |
 | `version.js` | Fuente única de `APP_VERSION`. La leen `app.js` y `sw.js` |

@@ -125,7 +125,7 @@ body.studio {
 #power { flex: none; padding: 11px 5px 0; border-top: 1px solid var(--edge); }
 #power #pcaHelpText, .brief #proofs small { display: none; }
 #power #labelIntensity { font-size: 0px; }
-#power #labelIntensity::before { content: 'Intensidad'; font-size: 14px; }
+#power #labelIntensity::before { content: var(--intensity-title,'Intensidad'); font-size: 14px; }
 #power .range { height: 24px; }
 #power #valIntensity { font: 600 14px var(--sans); }
 #studio #region { border-color: var(--edge); flex: none; }
@@ -432,7 +432,7 @@ body:not([data-view=edit]) #studio #pixelView, .camera-on #studio #reference { d
 #studio #referenceSlot h3 { font-size:17px; margin:18px 0 12px; }
 #studio .info-links { display:flex; gap:5px; align-items:center; flex-wrap:wrap; padding:6px 0 16px; border-bottom:1px solid var(--edge); }
 #studio .info-links .tool { background:#ffffff0b; padding-inline:12px; text-decoration:none; color:var(--chalk); }
-.info-links .select { width:auto; flex:1; min-width:105px; }
+
 #studio #fitProofs { letter-spacing:-.2px; }
 #studio #guide {
     position:fixed; inset:0; width:100%; height:100%; max-height:none; max-width:none;
@@ -471,7 +471,7 @@ body:not([data-view=edit]) #studio #pixelView, .camera-on #studio #reference { d
     #studio .welcome .stamp, #studio .welcome small { display:none; }
     #studio .welcome p { margin-bottom:12px; }
 }
-html[lang=en] #power #labelIntensity::before { content:'Intensity'; }
+
 [data-view=compare] #studio .workspace { gap:7px; }
 body[data-view=compare] #studio #rail {
     width:100%; flex-direction:row; padding:5px 12px; gap:14px; overflow:visible;
@@ -507,4 +507,64 @@ body[data-view=compare] #studio #rail {
 @media (max-width:525px) {
     #studio #referenceSlot { padding-inline:2px; }
     #studio #referenceSlot .info-links .tool { padding:0 6px; }
+}
+
+/* El selector nativo mantiene el menú de idiomas accesible con teclado y en iOS. */
+#langPicker {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px; position:relative;
+    border-radius:24px; border:1px solid var(--edge); min-height:38px; padding:0 12px;
+    color:var(--chalk); background:#ffffff09; font-size:12px; font-weight:600; flex:none;
+}
+#langPicker:focus-within { outline:2px solid var(--teal-hi); outline-offset:2px; }
+#langPicker:hover { background:#ffffff16; }
+#langPicker select { position:absolute; inset:0; width:100%; height:100%; font-size:16px; opacity:0; cursor:pointer; }
+#langPicker option { background:#202124; color:white; }
+@media (min-width:861px) {
+    [data-size=fit] #proofs button { container-type:inline-size; }
+    @container (max-width: 110px) {
+        [data-size=fit] #proofs button small { display:inline; font-size:9px; margin-left:3px; }
+    }
+}
+#studio .panel .btn { white-space:normal; overflow-wrap:anywhere; }
+#studio .guide-row { gap:8px; }
+#studio .guide-row .tool { white-space:normal; }
+@media (max-width:1190px) {
+    .has-photo #studio #tutorial { display:none; }
+}
+@media (min-width:861px) and (max-width:1080px) {
+    .has-photo #studio .wordmark span, .has-photo #studio #download span { display:none; }
+    #studio #views button { padding-inline:12px; }
+}
+@media (max-width:860px) {
+    #langPicker { min-height:36px; padding:0 9px; }
+    .has-photo #langPicker { min-width:34px; padding:0; }
+    .has-photo #langPicker .icon { display:none; }
+    #studio .open-actions .tool { padding-inline:14px; white-space:normal; }
+    #studio #cameraActions .tool { padding-inline:8px; }
+}
+@media (max-width:480px) {
+    .has-photo #studio #views button { font-size:11.5px; padding:0 5px; }
+    #studio .top-group, #studio #sources { gap:1px; }
+    #studio #views { gap:0; }
+    #studio #tools :is(.tool,#holdViewBtn) { padding-inline:7px; }
+    #studio #adjust { width:auto; }
+}
+@media (max-width:397px) {
+    .has-photo #studio #views button { font-size:11px; padding:0 4px; }
+    .has-photo #studio #reference, .has-photo #studio #customize, .has-photo #studio #download,
+    .has-photo #studio #sources .btn, .has-photo #langPicker { width:30px; min-width:30px; }
+}
+@media (max-width:360px) {
+    #studio .wordmark { font-size:16px; margin-right:0; }
+    #studio #adjust span { display:none; }
+    #studio #tools #adjust { width:38px; }
+    #studio #views { padding:1px; }
+    .has-photo #studio .studio-top { gap:0; margin-inline:-3px; }
+    .has-photo #studio #views button { letter-spacing:-.25px; }
+    .has-photo #studio #views button { padding-inline:2px; font-size:10.5px; }
+    .has-photo #studio #reference, .has-photo #studio #customize, .has-photo #studio #download,
+    .has-photo #studio #sources .btn, .has-photo #langPicker { width:26px; min-width:26px; }
+    #studio #tools :is(.tool,#holdViewBtn) { padding-inline:5px; }
+    #studio #cameraActions .tool { padding-inline:5px; font-size:12px; }
+    #studio #liveFilter { max-width:90px; }
 }

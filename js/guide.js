@@ -1,3 +1,4 @@
+import { t } from './language.js';
 import { el } from './dom.js';
 import { ZoomController as zoom } from './zoom-controller.js';
 import { UIController as ui } from './ui-controller.js';
@@ -7,30 +8,14 @@ import { Toast } from './toast.js';
 
 const key = 'arqueostretch_tutorial_seen';
 const steps = [
-    ['edit', '#sources, .open-actions', 'Abre una fotografía',
-        'Elige una imagen o abre la cámara. Puedes probar un filtro en directo antes de capturar. La foto se procesa en tu dispositivo.',
-        'Open a photo', 'Choose an image or open the camera. You can try a live filter before taking the shot. Your photo is processed on this device.'],
-    ['edit', '#proofs', 'Busca el pigmento',
-        'Compara las miniaturas y elige una para verla en grande. Prueba YBR para rojos, YBK para carbón o LAB si hay sombras. Los colores del realce son orientativos.',
-        'Look for pigment', 'Compare the thumbnails and pick one to see it full size. Try YBR for reds, YBK for charcoal or LAB for shadows. Enhanced colours are for interpretation only.'],
-    ['edit', '#power', 'Ajusta la intensidad',
-        'Sube la intensidad poco a poco. Si aparecen manchas en toda la roca, bájala y contrasta el resultado con el original. En Ajustes puedes cambiar los niveles.',
-        'Adjust intensity', 'Raise intensity gradually. If speckles appear all over the rock, lower it and check against the original. Open Settings to adjust levels.'],
-    ['edit', '#region, #adjust', 'Elige una zona de cálculo',
-        'Con un filtro de color, dibuja un rectángulo sobre el pigmento. El cálculo usa esa muestra y realza toda la foto. El marco discontinuo indica qué zona sigue activa. En móvil está en Ajustes.',
-        'Choose a sample area', 'With a colour filter, draw a rectangle over the pigment. The sample guides enhancement across the entire photo. The dashed outline marks the active area. On mobile, look in Settings.'],
-    ['edit', '#actions', 'Comprueba el resultado',
-        'Mantén pulsado Original para ver la foto sin realce. Con Dividir puedes desplazar la separación. En ordenador, la Lupa muestra el filtro solo bajo el cursor.',
-        'Check the result', 'Hold Original to see the unprocessed photo. Drag the divider in Split view. On desktop, Lens shows the filter only under the cursor.'],
-    ['compare', '#rail', 'Compara la misma zona',
-        'Elige dos o cuatro vistas y un filtro en cada una. El zoom y el desplazamiento se sincronizan. Pulsa Usar para llevar tu elección a Realce y revisar el detalle.',
-        'Compare the same area', 'Choose two or four views and a filter in each. Zoom and pan stay in sync. Select Use to inspect your choice in Enhance.'],
-    ['edit', '#views [data-view="trace"]', 'Calco experimental',
-        'Marca ejemplos de pintura y roca para estimar la forma de los trazos. El mapa muestra semejanza con tus muestras. Comprueba los contornos en la fotografía.',
-        'Experimental tracing', 'Mark examples of paint and rock to estimate the shape of the marks. The map shows similarity to your samples. Check the outlines against the photograph.'],
-    ['edit', '#download', 'Guarda el trabajo',
-        'Exporta el PNG a resolución completa y guarda los parámetros para repetir el proceso. Puedes volver a este tutorial desde Información.',
-        'Save your work', 'Export a full-resolution PNG and save the settings to repeat your work. You can replay this tutorial from Information.']
+    ["edit","#sources, .open-actions","Abre una fotografía","Elige una imagen o abre la cámara. Puedes probar un filtro en directo antes de capturar. La foto se procesa en tu dispositivo."],
+    ["edit","#proofs","Busca el pigmento","Compara las miniaturas y elige una para verla en grande. Prueba YBR para rojos, YBK para carbón o LAB si hay sombras. Los colores del realce son orientativos."],
+    ["edit","#power","Ajusta la intensidad","Sube la intensidad poco a poco. Si aparecen manchas en toda la roca, bájala y contrasta el resultado con el original. En Ajustes puedes cambiar los niveles."],
+    ["edit","#region, #adjust","Elige una zona de cálculo","Con un filtro de color, dibuja un rectángulo sobre el pigmento. El cálculo usa esa muestra y realza toda la foto. El marco discontinuo indica qué zona sigue activa. En móvil está en Ajustes."],
+    ["edit","#actions","Comprueba el resultado","Mantén pulsado Original para ver la foto sin realce. Con Dividir puedes desplazar la separación. En ordenador, la Lupa muestra el filtro solo bajo el cursor."],
+    ["compare","#rail","Compara la misma zona","Elige dos o cuatro vistas y un filtro en cada una. El zoom y el desplazamiento se sincronizan. Pulsa Usar para llevar tu elección a Realce y revisar el detalle."],
+    ["edit","#views [data-view=\"trace\"]","Calco experimental","Marca ejemplos de pintura y roca para estimar la forma de los trazos. El mapa muestra semejanza con tus muestras. Comprueba los contornos en la fotografía."],
+    ["edit","#download","Guarda el trabajo","Exporta el PNG a resolución completa y guarda los parámetros para repetir el proceso. Puedes volver a este tutorial desde Información."]
 ];
 
 export function initGuide(closePanel, setView, setInspect) {
@@ -67,16 +52,15 @@ export function initGuide(closePanel, setView, setInspect) {
 
     function show(i) {
         index = i;
-        const [view, , es, bodyEs, en, bodyEn] = steps[i];
+        const [view, , title, content] = steps[i];
         if (snapshot.photo && document.body.dataset.view !== view) setView(view, true);
-        const english = document.documentElement.lang === 'en';
-        el('guideProgress').textContent = 'Tutorial   ·   ' + (i + 1) + ' / ' + steps.length;
-        el('guideTitle').textContent = english ? en : es;
-        el('guideText').textContent = english ? bodyEn : bodyEs;
+        el('guideProgress').textContent = t('Tutorial') + '   ·   ' + (i + 1) + ' / ' + steps.length;
+        el('guideTitle').textContent = t(title);
+        el('guideText').textContent = t(content);
         el('guideOpen').hidden = i !== 0 || !!snapshot.photo;
         prev.hidden = !el('guideOpen').hidden;
         prev.disabled = i === 0;
-        next.textContent = i === steps.length - 1 ? (english ? 'Done' : 'Terminar') : (english ? 'Next' : 'Siguiente');
+        next.textContent = t(i === steps.length - 1 ? 'Terminar' : 'Siguiente');
         card.scrollTop = 0;
         position();
         next.focus({ preventScroll: true });
