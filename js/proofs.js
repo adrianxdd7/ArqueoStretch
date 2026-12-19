@@ -150,7 +150,7 @@ function render(target, comparing, ticket, settings) {
         worker = null;
         target.removeAttribute('aria-busy');
     };
-    worker = new Worker('worker/proofs.js', { type: 'module' });
+    worker = new Worker('worker/proofs.js?isolated=1', { type: 'module' });
     worker.onerror = () => {
         if (ticket !== request) return;
         finish();

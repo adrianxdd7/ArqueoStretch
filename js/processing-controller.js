@@ -27,7 +27,7 @@ export const ProcessingController = {
 
         try {
             if (this.worker) this.worker.terminate();
-            this.worker = new Worker('worker.js', { type: 'module' });
+            this.worker = new Worker('worker.js?isolated=1', { type: 'module' });
         } catch (err) {
             UIController.showFatalError(
                 "No se pudo iniciar el procesador de imagen.",

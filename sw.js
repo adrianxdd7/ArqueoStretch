@@ -25,7 +25,7 @@ const ASSETS = [
     './js/layout.js',
     './js/refine.js',
     './js/proofs.js',
-    './worker/proofs.js',
+    './worker/proofs.js?isolated=1',
     './js/dom.js',
     './js/intensity-scale.js',
     './js/filters.js',
@@ -52,7 +52,7 @@ const ASSETS = [
     './js/export-manager.js',
     './js/shape-extractor.js',
     './js/ui-controller.js',
-    './worker.js',
+    './worker.js?isolated=1',
     './worker/linalg.js',
     './worker/color-space.js',
     './worker/stretch.js',
@@ -75,7 +75,7 @@ self.addEventListener('install', (event) => {
         caches.open(CACHE_NAME).then((cache) =>
             // Se añaden uno a uno: si falta un archivo opcional (un icono, por
             // ejemplo) la instalación no se cae entera.
-            Promise.all(ASSETS.map((url) => cache.add(url).catch(() => null)))
+            Promise.all(ASSETS.map((url) => cache.add(new Request(url, { cache: "reload" })).catch(() => null)))
         ).then(() => self.skipWaiting())
     );
 });
@@ -99,7 +99,7 @@ self.addEventListener('fetch', (event) => {
     if (url.origin !== self.location.origin) return;
 
     event.respondWith(
-        caches.match(request).then((cached) => {
+        caches.open(CACHE_NAME).then(cache => cache.match(request)).then((cached) => {
             const network = fetch(request).then((response) => {
                 if (response && response.status === 200 && response.type === 'basic') {
                     const copy = response.clone();

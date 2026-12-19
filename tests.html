@@ -223,8 +223,8 @@ function send(worker, payload) {
     });
 }
 
-async function workerTest(name, fn) {
-    const worker = new Worker('./worker.js', { type: 'module' });
+async function workerTest(name, fn, url = './worker.js?isolated=1') {
+    const worker = new Worker(url, { type: 'module' });
     try {
         await fn(worker);
         results.push({ name, pass: true });
@@ -295,6 +295,12 @@ test("JSON antiguo, imagen incompatible, valores inválidos y filtros estructura
         assert(rejected, 'Se aceptó un análisis inválido');
     }
 });
+
+await workerTest("Miniaturas del visor", async worker => {
+    const { image } = await send(worker, { image: imgData, filters: ['yre'], percent: 30,
+        levels: { black: 0, gamma: 1, white: 255 }, scale: 1, request: 1 });
+    assert(image.width === width && image.height === height, 'Miniatura inválida');
+}, './worker/proofs.js?isolated=1');
 
 import { ImageLoader } from './js/image-loader.js';
 

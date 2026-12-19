@@ -218,7 +218,7 @@ export function bindCameraPreview() {
         stop();
         if (!camera.isActive || !select.value || !body.classList.contains('studio') || document.hidden) return;
         try {
-            const current = worker = new Worker('worker/proofs.js', { type: 'module' });
+            const current = worker = new Worker('worker/proofs.js?isolated=1', { type: 'module' });
             current.onerror = fail;
             current.onmessage = ({ data }) => {
                 if (current !== worker || !camera.isActive) return;
