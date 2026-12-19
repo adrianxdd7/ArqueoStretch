@@ -232,6 +232,11 @@ nunca en un servidor. Puedes elegir la precisión: exacta (~1 m), reducida
 
 # Para modificarlo
 
+Para contribuir o continuar con otro agente de IA, consulta [AGENTS.md](AGENTS.md),
+[el roadmap](ROADMAP.md), [el mapa técnico](ARCHITECTURE.md),
+[las pruebas](TESTING.md), [la guía de contribución](CONTRIBUTING.md) y
+[el historial de cambios](CHANGELOG.md).
+
 La web es estática. El despliegue copia el módulo de revelado RAW y sus avisos desde npm.
 
 ## Estructura del proyecto

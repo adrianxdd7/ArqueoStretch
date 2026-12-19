@@ -1,0 +1,42 @@
+# Arquitectura y mapa técnico
+
+Estado documentado sobre main v0.16.1 (19-12-2026). [README.md](README.md) contiene la explicación matemática y las convenciones de diseño completas; este mapa sirve para orientar cambios. Contrastar siempre con el código actual.
+
+## Flujo de datos
+
+1. `index.html` carga `styles.css`, `studio.css`, `version.js`, `app.js`. Este importa el controlador real en `js/ui-controller.js`, inicializa el estudio (`js/studio.js`) y registra la PWA.
+2. `js/image-loader.js` carga la foto y deriva RAW/TIFF a `worker/photo-import.js`; TIFF usa `worker/tiff.js` y RAW usa LibRaw compilado a WASM, servido desde dist/vendor/raw. El resultado especial es una copia de trabajo PNG a resolución completa sin metadatos de cámara, RGB 8 bits. El fichero de origen sigue siendo necesario para conservación científica.
+3. El controlador coordina presets, resolución, ROI, niveles y vistas. `js/processing-controller.js` comunica con `worker.js` (worker modular); `js/webgl-pipeline.js` dibuja la previsualización.
+4. `worker/stretch.js` calcula estadísticas y constantes (PCA, percentiles) con los espacios de `worker/color-space.js` y álgebra `worker/linalg.js`. La exportación reutiliza constantes de tratamiento cuando corresponde. Los filtros de estructura (`worker/structural-filters.js`) requieren vecindad y márgenes de banda.
+5. `js/export-manager.js` coordina PNG/JPEG/JSON; `worker/png-writer.js` escribe PNG por bandas sin depender del techo de canvas; JPEG sí usa canvas. `js/analysis-parameters.js` valida constantes y reescala ROI del JSON. No recalcular estadísticas silenciosamente durante una restauración.
+6. Extracción de forma: `js/training-marker.js`, `js/shape-extractor.js`, `worker/shape-classifier.js`, `worker/morphology.js`: muestras sobre original, estimación gaussiana pintura/soporte, umbral/limpieza y exportación. No equivale a segmentación objetiva del pigmento.
+
+## Localización por tarea
+
+| Función | Archivos principales |
+|---|---|
+| Distribución, paneles, lupa/división | studio.css, js/studio.js, js/refine.js, styles.css, index.html |
+| Comparación y muestras | js/proofs.js, worker/proofs.js, js/layout.js |
+| Zoom, minimapa, ROI | js/zoom-controller.js, js/minimap.js, js/roi-selector.js |
+| Importación/cámara | js/image-loader.js, worker/photo-import.js, worker/tiff.js, js/camera-controller.js |
+| Presets, niveles, filtros | js/ui-controller.js, js/filters.js, js/intensity-scale.js, js/histogram-controller.js, worker/stretch.js, worker/color-space.js |
+| Configuraciones y geolocalización | js/favorites-manager.js, js/analysis-parameters.js, js/gps-manager.js, js/export-manager.js |
+| Idiomas y tutorial | js/translations.js, js/language.js, js/guide.js |
+| Pruebas, release y offline | tests.html, version.js, sw.js, manifest.json, build.mjs, server.py, vercel.json |
+
+Los archivos de raíz con nombres `ui-controller.js`, `webgl-pipeline.js`, `shape-extractor.js` y `shape-classifier.js` coexisten con módulos activos en js/worker. La entrada actual usa los módulos de carpeta. Antes de editar o retirar esas copias, comprobar toda referencia, compatibilidad y posible uso por versiones antiguas; no asumir que son el lugar correcto.
+
+## Despliegue
+
+No hay framework ni compilación del JavaScript propio. `npm run build` copia los assets y LibRaw (`libraw-wasm` 1.6.0 en package.json) a dist/. Vercel usa dist y COOP same-origin / COEP require-corp. `server.py` sirve dist con los mismos encabezados. El servidor de desarrollo no sube imágenes. `sw.js` mantiene una lista explícita de recursos offline y una caché derivada de APP_VERSION.
+
+Por tanto, cambiar rutas o añadir recursos obliga a revisar imports, lista del service worker y build. No depender de CDNs externos. El entorno de producción se actualiza al cambiar main; un PR permite revisión previa sin promocionar la rama automáticamente a producción.
+
+## Límites deliberados
+
+- Procesamiento local, sin backend ni cuentas; WebGL2; memoria/canvas variables según navegador y dispositivo.
+- RAW: compatibilidad dependiente de cámara/compresión. TIFF clásico por bandas (ver README para subconjunto exacto); no perfiles ICC convertidos en ese decodificador.
+- Profundidad actual de trabajo RGB8: conservar el RAW/TIFF como fuente; no confundir contenedor de salida con profundidad real.
+- Falso color y calco experimental: siempre conservar fuente y parámetros; coordenadas arqueológicas sensibles.
+
+Si se altera esta arquitectura o un límite, actualizar este mapa y README con lo realmente verificado.
