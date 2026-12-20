@@ -40,14 +40,10 @@ import {
     applyShapeSilhouette, AMBIGUITY_BAND
 } from './worker/shape-classifier.js';
 import { morphologicalOpen } from './worker/morphology.js';
-import { applyStructuralScaled, structuralAmount, structuralScales } from './worker/structural-filters.js';
+import { applyStructuralPreview, applyStructuralScaled, structuralScales, structuralMargin, stripHeight } from './worker/structural-filters.js';
 import { PngWriter } from './worker/png-writer.js';
 
 const WORKER_VERSION = "0.6";
-
-// Píxeles por banda en la exportación. Una banda de 4 Mpx ocupa unos 16 MB
-// en RGBA, que cabe holgadamente en cualquier dispositivo.
-const STRIP_TARGET_PIXELS = 4000000;
 
 const KNOWN_FILTERS = [
     'yds', 'ybr', 'ybk', 'yre',
@@ -104,8 +100,7 @@ function handleProcess(data) {
         const dstUint8 = imgData.data;
         let constants = null;
         if (filter === 'dog' || filter === 'unsharp_mask') {
-            applyStructuralScaled(dstUint8, w, h, 0, h, dstUint8, 4, filter,
-                structuralAmount(filter, targetStd), null, structuralScales(filter));
+            applyStructuralPreview(dstUint8, w, h, dstUint8, filter, targetStd, null);
         } else {
             constants = data.constants ?? computeConstants(dstUint8, w, h, filter, targetStd, roi);
             applyConstants(dstUint8, dstUint8, numPixels, constants, 4, null);
@@ -254,10 +249,9 @@ async function exportBitmap(job, bitmap, report) {
     // previsualización. Si no se escalan, el efecto sale mucho más fino que
     // el que el usuario aprobó en pantalla.
     const resScale = (isStructural && previewWidth > 0) ? (W / previewWidth) : 1;
-    const margin = isStructural ? Math.ceil(2 * 4.0 * resScale) + 2 : 0;
+    const margin = isStructural ? structuralMargin(resScale) : 0;
 
-    let stripRows = Math.max(1, Math.floor(STRIP_TARGET_PIXELS / W));
-    if (stripRows > H) stripRows = H;
+    const stripRows = Math.min(H, stripHeight(W));
 
     const canvas = new OffscreenCanvas(W, Math.min(H, stripRows + margin * 2));
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -354,8 +348,7 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
     const isSilhouette = (kind === 'shape_silhouette');
     const channels = isSilhouette ? 4 : 3;
 
-    let stripRows = Math.max(1, Math.floor(STRIP_TARGET_PIXELS / W));
-    if (stripRows > H) stripRows = H;
+    const stripRows = Math.min(H, stripHeight(W));
 
     const canvas = new OffscreenCanvas(W, Math.min(H, stripRows));
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -418,8 +411,7 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
     const resScale = (previewWidth > 0) ? (W / previewWidth) : 1;
     const radius = Math.max(0, Math.round((morphRadius || 0) * resScale));
 
-    let stripRows = Math.max(1, Math.floor(STRIP_TARGET_PIXELS / W));
-    if (stripRows > H) stripRows = H;
+    const stripRows = Math.min(H, stripHeight(W));
 
     const canvas = new OffscreenCanvas(W, Math.min(H, stripRows));
     const ctx = canvas.getContext('2d', { willReadFrequently: true });

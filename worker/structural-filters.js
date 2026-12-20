@@ -41,6 +41,22 @@ function blurRowH(lumaRow, w, scale, out) {
     }
 }
 
+// El tamaño de banda de 0.16.2 también determina el origen de la
+// interpolación vertical. Compartirlo evita diferencias de redondeo a 1:1.
+export function stripHeight(width) {
+    return Math.max(1, Math.floor(4000000 / width));
+}
+
+export function structuralMargin(scale) {
+    return Math.ceil(2 * 4.0 * scale) + 2;
+}
+
+export function applyStructuralPreview(src, w, h, dst, kind, intensity, lut, scale = 1) {
+    applyStructuralScaled(src, w, h, 0, h, dst, 4, kind,
+        structuralAmount(kind, intensity), lut, structuralScales(kind, scale),
+        { rows: stripHeight(w), margin: structuralMargin(scale) });
+}
+
 export function structuralScales(kind, scale = 1) {
     return { a: (kind === 'dog' ? 1.2 : 1.8) * scale, b: 4 * scale };
 }
@@ -55,7 +71,7 @@ export function structuralAmount(kind, intensity) {
  * solo las útiles.
  */
 export function applyStructuralScaled(srcData, srcW, srcH, offsetY, outRows, dst, dstChannels,
-                               kind, amount, levelsLut, scales) {
+                               kind, amount, levelsLut, scales, bands = null) {
     // Solo se retienen filas del vecindario. El término central (j = 0)
     // guarda la fila antes de escribir en ella, incluso si srcData === dst
     // en la vista RGBA. Se conserva el redondeo Float32 de luminancia y
@@ -79,7 +95,7 @@ export function applyStructuralScaled(srcData, srcW, srcH, offsetY, outRows, dst
         return row;
     }
 
-    function blurRowV(cache, scale, y, out) {
+    function blurRowV(cache, scale, y, origin, out) {
         const first = Math.floor(y - 2 * scale);
         for (const [key, row] of cache) {
             if (key < first) {
@@ -89,9 +105,12 @@ export function applyStructuralScaled(srcData, srcW, srcH, offsetY, outRows, dst
         }
         out.fill(0);
         for (let j = -2; j <= 2; j++) {
-            const sy = Math.max(0, Math.min(srcH - 1, y + j * scale));
-            const y0 = sy | 0;
-            const f = sy - y0;
+            // Obtener la fracción ANTES de sumar el origen. En coordenadas
+            // absolutas, y + 1.2 puede caer al otro lado de un semitono DoG.
+            const sy = Math.max(0, Math.min(srcH - 1 - origin, (y - origin) + j * scale));
+            const local = sy | 0;
+            const f = sy - local;
+            const y0 = origin + local;
             const rA = getRow(cache, scale, y0);
             const rB = f ? getRow(cache, scale, y0 + 1) : rA;
             const weight = BINOMIAL[j + 2];
@@ -103,8 +122,9 @@ export function applyStructuralScaled(srcData, srcW, srcH, offsetY, outRows, dst
 
     for (let outY = 0; outY < outRows; outY++) {
         const y = offsetY + outY;
-        blurRowV(cacheA, scales.a, y, fine);
-        if (coarse) blurRowV(cacheB, scales.b, y, coarse);
+        const origin = bands ? Math.max(0, y - y % bands.rows - bands.margin) : 0;
+        blurRowV(cacheA, scales.a, y, origin, fine);
+        if (coarse) blurRowV(cacheB, scales.b, y, origin, coarse);
 
         for (let x = 0; x < srcW; x++) {
             const d = (outY * srcW + x) * dstChannels;

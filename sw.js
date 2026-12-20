@@ -12,6 +12,7 @@ const CACHE_NAME = 'arqueostretch-v' + APP_VERSION;
 const ASSETS = [
     './',
     './index.html',
+    // Ejecutar las regresiones con los módulos de la misma versión, también sin red.
     './tests.html',
     './styles.css',
     './version.js',

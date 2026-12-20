@@ -588,7 +588,7 @@ import { ShapeExtractor as shape } from './js/shape-extractor.js';
 import { ProcessingController as processor } from './js/processing-controller.js';
 import { WebGL2Pipeline as pipeline } from './js/webgl-pipeline.js';
 import { percentToValue } from './js/intensity-scale.js';
-import { applyStructuralScaled, structuralScales } from './worker/structural-filters.js';
+import { applyStructuralScaled, structuralScales, stripHeight, structuralMargin } from './worker/structural-filters.js';
 
 await workerTest('Calco: ráfagas, desactivación, error atrasado y cambio de imagen', async worker => {
     const controls = document.createElement('div');
@@ -671,6 +671,20 @@ await workerTest('Los diez realces de color conservan la salida de 0.16.2 al reu
         const { dstUint8 } = await send(worker, { imgData: chart(13, 11), filter, targetStd: 30 });
         assert(crc32(dstUint8) === checksum, 'Cambió ' + filter);
     }
+});
+
+test('DoG: redondeo en la segunda banda de una exportación 4K', () => {
+    // Recorte estrecho de una rampa periódica. Las filas conservan el
+    // origen de banda de una imagen de 3840 px de ancho en 0.16.2.
+    const w = 19, h = 1450;
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+        const v = 128 + (y % 9 - 4) * 4;
+        for (let x = 0; x < w; x++) data.set([v, v, v, 255], (y*w+x)*4);
+    }
+    const bands = { rows: stripHeight(3840), margin: structuralMargin(1) };
+    applyStructuralScaled(data, w, h, 0, h, data, 4, 'dog', 30, null, structuralScales('dog'), bands);
+    assert(crc32(data) === 2306283967, 'La fracción se calculó en coordenadas absolutas');
 });
 
 // Referencias de la exportación RGB de 0.16.2 (229a8b5), con alfa opaco.
