@@ -33,6 +33,8 @@ export const UIController = {
     sourceSize: null,
     sourceBlob: null,
     currentConstants: null,
+    restoredConstants: null,
+    restoredRoi: null,
     reloadingSameImage: false,
     intensityTimer: null,
 
@@ -251,7 +253,7 @@ export const UIController = {
      * nada, y un algoritmo inexistente producía una imagen de basura en
      * silencio.
      */
-    applyConfigObject(cfg, { constants = null, roi } = {}) {
+    applyConfigObject(cfg, { constants = null, roi, roiSource = null } = {}) {
         if (!cfg || typeof cfg !== 'object') {
             this.updateStatus("La configuración recibida no es válida.", "error");
             return false;
@@ -287,6 +289,7 @@ export const UIController = {
         this.syncPresetUI();
         if (roi !== undefined) {
             const { width, height } = this.currentOriginalData;
+            this.restoredRoi = roi ? roiSource : null;
             RoiSelector.restore(roi, true, width, height);
         }
         this.dispatchProcessing(constants);
@@ -719,6 +722,7 @@ export const UIController = {
         el('intensitySlider').addEventListener('input', () => {
             this.updateIntensityLabel();
             this.currentConstants = null;
+            this.restoredConstants = null;
             clearTimeout(this.intensityTimer);
             this.intensityTimer = setTimeout(() => this.dispatchProcessing(), 120);
             this.syncExportButton();
@@ -880,13 +884,20 @@ export const UIController = {
             esPrevia = true;
         }
 
+        const previous = this.reloadingSameImage && this.currentOriginalData;
+        const preservedConstants = (previous && this.restoredConstants &&
+            this.restoredConstants.filter === this.getActiveFilter() && !this.intensityTimer)
+            ? this.restoredConstants : null;
+        const preservedRoiSource = previous ? this.restoredRoi : null;
+
         ProcessingController.imageVersion++;
         ProcessingController.pending = null;
         this.currentProcessedData = null;
         this.currentConstants = null;
+        this.restoredConstants = null;
+        this.restoredRoi = null;
         this.isHoldingOriginal = false;
         ShapeExtractor.reset();
-        const previous = this.reloadingSameImage && this.currentOriginalData;
         if (!previous) TrainingMarker.reset();
         else {
             // Pasar a 1:1 conserva las zonas de entrenamiento dibujadas a mano.
@@ -904,10 +915,16 @@ export const UIController = {
 
         // Al recargar la MISMA imagen con otra resolución de trabajo, la
         // selección sigue siendo válida: solo hay que reescalar sus
-        // coordenadas. Al cargar una imagen distinta, se descarta.
-        const roiPrevio = (this.reloadingSameImage && RoiSelector.roi && this.currentOriginalData)
-            ? { roi: RoiSelector.roi, escala: w / this.currentOriginalData.width,
-                activa: RoiSelector.useCheck.checked }
+        // coordenadas en ambos ejes (y desde el origen del JSON si existe,
+        // para evitar deriva por redondeos sucesivos). Al cargar una imagen
+        // distinta, se descarta.
+        const roiPrevio = (previous && RoiSelector.roi)
+            ? {
+                roi: preservedRoiSource ? preservedRoiSource.roi : RoiSelector.roi,
+                fromWidth: preservedRoiSource ? preservedRoiSource.previewWidth : previous.width,
+                fromHeight: preservedRoiSource ? preservedRoiSource.previewHeight : previous.height,
+                activa: RoiSelector.useCheck.checked
+            }
             : null;
 
         RoiSelector.clear(true);
@@ -952,14 +969,22 @@ export const UIController = {
         }
 
         if (roiPrevio) {
-            RoiSelector.restoreScaled(roiPrevio.roi, roiPrevio.escala, roiPrevio.activa, w, h);
+            this.restoredRoi = preservedRoiSource;
+            RoiSelector.restoreScaled(
+                roiPrevio.roi,
+                roiPrevio.fromWidth,
+                roiPrevio.fromHeight,
+                roiPrevio.activa,
+                w, h
+            );
         }
 
         if (previous) TrainingMarker.redraw();
         this.updatePreviewReadout(w, h);
         window.dispatchEvent(new Event('as:photo'));
 
-        if (!this.isLabMode) this.applyPresetValues(); else this.dispatchProcessing();
+        if (!this.isLabMode && !this.reloadingSameImage) this.applyPresetValues();
+        else this.dispatchProcessing(preservedConstants);
         bitmap.close();
     },
 
@@ -979,15 +1004,17 @@ export const UIController = {
      * se conserva para poder exportar a resolución completa.
      */
     async reloadPreview() {
-        if (!this.sourceBlob) {
+        const source = this.sourceBlob;
+        if (!source) {
             this.updatePreviewReadout(0, 0);
             return;
         }
         this.updateStatus("Cambiando la resolución de trabajo", "busy");
         try {
-            const bitmap = await createImageBitmap(this.sourceBlob, { imageOrientation: 'from-image' });
+            const bitmap = await createImageBitmap(source, { imageOrientation: 'from-image' });
+            if (source !== this.sourceBlob) { bitmap.close(); return; }
             this.reloadingSameImage = true;
-            this.loadBitmapIntoPipeline(bitmap, this.sourceBlob);
+            this.loadBitmapIntoPipeline(bitmap, source);
         } catch (err) {
             this.updateStatus("No se pudo volver a abrir la imagen con la nueva resolución.", "error");
         } finally {
@@ -998,11 +1025,20 @@ export const UIController = {
     dispatchProcessing(constants = null) {
         clearTimeout(this.intensityTimer);
         this.intensityTimer = null;
-        if (!this.currentOriginalData) return;
         const filterValue = this.getActiveFilter();
+        const keepRestored = !!(constants && constants.filter === filterValue &&
+            filterValue !== 'dog' && filterValue !== 'unsharp_mask');
+        this.restoredConstants = keepRestored ? constants : null;
+        if (!this.currentOriginalData) return;
         const targetStd = percentToValue(el('intensitySlider').value, filterValue);
         window.dispatchEvent(new Event('as:filter'));
-        ProcessingController.dispatch(this.currentOriginalData, filterValue, targetStd, RoiSelector.getActiveRoi(), constants);
+        ProcessingController.dispatch(
+            this.currentOriginalData,
+            filterValue,
+            targetStd,
+            RoiSelector.getActiveRoi(),
+            keepRestored ? constants : null
+        );
         this.syncExportButton();
     },
 

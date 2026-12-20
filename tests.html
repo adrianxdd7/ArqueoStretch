@@ -34,7 +34,7 @@
 import { jacobiEigenDecomposition } from './worker/linalg.js';
 import { fLab, fLabInv, xyz2rgbVal, spaceParams, MODE_YUV, MODE_YXX, MODE_RGB } from './worker/color-space.js';
 import { buildLevelsLut } from './worker/stretch.js';
-import { readAnalysis } from './js/analysis-parameters.js';
+import { readAnalysis, scaleRegion } from './js/analysis-parameters.js';
 import { computeShapeConstants, pigmentProbability } from './worker/shape-classifier.js';
 import { translate } from './js/language.js';
 import { languages, messages } from './js/translations.js';
@@ -293,6 +293,248 @@ test("JSON antiguo, imagen incompatible, valores inválidos y filtros estructura
         let rejected = false;
         try { readAnalysis(bad, source, imgData); } catch { rejected = true; }
         assert(rejected, 'Se aceptó un análisis inválido');
+    }
+});
+
+test("readAnalysis conserva roiSource y scaleRegion escala ambos ejes sin descartar zonas pequeñas", () => {
+    const src = { width: 1599, height: 1199 };
+    const smallPreview = { width: 1265, height: 948 };
+    const json = {
+        image: { sourceWidth: 1599, sourceHeight: 1199, previewWidth: 1599, previewHeight: 1199 },
+        processing: { algorithm: 'pca_rgb', regionOfInterest: { x: 400, y: 300, w: 6, h: 6 } },
+        derivedConstants: { means: [0,0,0], matrix: [[1,0,0],[0,1,0],[0,0,1]], stretchLow: 0, stretchRange: 255 }
+    };
+    const { roi, roiSource } = readAnalysis(json, src, smallPreview);
+    assert(roiSource && roiSource.previewWidth === 1599 && roiSource.previewHeight === 1199);
+    assert(roi.w >= 1 && roi.h >= 1 && roi.x + roi.w <= smallPreview.width && roi.y + roi.h <= smallPreview.height);
+    const roundTrip = scaleRegion(roiSource.roi, roiSource, src);
+    assert(roundTrip.x === 400 && roundTrip.y === 300 && roundTrip.w === 6 && roundTrip.h === 6);
+});
+
+async function asyncTest(name, fn) {
+    try {
+        await fn();
+        results.push({ name, pass: true });
+    } catch (err) {
+        results.push({ name, pass: false, detail: err.message });
+    }
+}
+
+await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva constantes y ROI", async () => {
+    const storageKeys = [
+        'arqueostretch_desktop_quality', 'arqueostretch_preview_quality',
+        'arqueostretch_tutorial_seen', 'arqueostretch_language',
+        'arqueostretch_appearance', 'arqueostretch_rail_width',
+        'arqueostretch_manual_visto'
+    ];
+    const savedStorage = Object.fromEntries(storageKeys.map(k => [k, localStorage.getItem(k)]));
+    const iframe = document.createElement('iframe');
+    iframe.src = './index.html';
+    Object.assign(iframe.style, {
+        position: 'fixed', left: '-2400px', top: '0',
+        width: '1100px', height: '760px', border: '0'
+    });
+    document.body.appendChild(iframe);
+
+    const waitFor = (cond, msg, timeoutMs = 15000) => new Promise((resolve, reject) => {
+        const start = performance.now();
+        const tick = () => {
+            try {
+                const value = cond();
+                if (value) { resolve(value); return; }
+            } catch {}
+            if (performance.now() - start > timeoutMs) {
+                reject(new Error('Tiempo agotado: ' + msg));
+                return;
+            }
+            setTimeout(tick, 25);
+        };
+        tick();
+    });
+
+    const makePhotoFile = async (w, h, baseR, baseG, baseB, name) => {
+        const c = new OffscreenCanvas(w, h);
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, `rgb(${baseR},${baseG},${baseB})`);
+        g.addColorStop(1, `rgb(${baseR + 28},${baseG + 18},${baseB + 12})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = `rgb(${baseR + 40},${baseG - 10},${baseB - 12})`;
+        ctx.fillRect(Math.round(w * 0.25), Math.round(h * 0.25), Math.round(w * 0.35), Math.round(h * 0.35));
+        const blob = await c.convertToBlob({ type: 'image/png' });
+        return new File([blob], name, { type: 'image/png' });
+    };
+
+    const feedFile = (input, file, win) => {
+        const dt = new win.DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+        input.dispatchEvent(new win.Event('change', { bubbles: true }));
+    };
+
+    try {
+        await waitFor(() => iframe.contentDocument?.body?.classList.contains('studio'), 'carga de estudio');
+        const win = iframe.contentWindow;
+        const doc = iframe.contentDocument;
+        const $ = id => doc.getElementById(id);
+
+        let lastJsonBlob = null;
+        const origCreateObjectURL = win.URL.createObjectURL.bind(win.URL);
+        win.URL.createObjectURL = (blob) => {
+            if (blob && blob.type === 'application/json') lastJsonBlob = blob;
+            return origCreateObjectURL(blob);
+        };
+        win.HTMLAnchorElement.prototype.click = () => {};
+
+        const waitReady = (expectedW, expectedH) => waitFor(() => {
+            const c = $('canvasView');
+            const btn = $('saveBtn');
+            const readout = $('readout');
+            return c.width === expectedW && c.height === expectedH &&
+                !btn.disabled && !btn.hasAttribute('aria-busy') &&
+                readout.dataset.kind === 'ok';
+        }, `procesado ${expectedW}x${expectedH}`);
+
+        const exportParams = async () => {
+            lastJsonBlob = null;
+            $('exportImgCheck').checked = false;
+            $('exportJsonCheck').checked = true;
+            $('saveBtn').click();
+            const blob = await waitFor(() => lastJsonBlob, 'exportación JSON');
+            return JSON.parse(await blob.text());
+        };
+
+        const assertIdentityConstants = (exported, context) => {
+            const k = exported.derivedConstants;
+            assert(k, context + ': faltan derivedConstants');
+            assert(k.means.every(v => v === 0), context + ': means recalculadas');
+            assert(k.stretchLow === 0 && k.stretchRange === 255, context + ': stretch recalculado');
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    assert(k.matrix[i][j] === (i === j ? 1 : 0), context + ': matriz recalculada');
+                }
+            }
+        };
+
+        const assertOverlayMatchesRoi = (roi, context) => {
+            const overlay = $('roiOverlay');
+            assert(!overlay.classList.contains('hidden'), context + ': overlay ROI oculto');
+            const canvas = $('canvasView');
+            const rect = $('viewerCard').getBoundingClientRect();
+            const scale = Math.min(rect.width / canvas.width, rect.height / canvas.height);
+            const expLeft = (rect.width - canvas.width * scale) / 2 + roi.x * scale;
+            const expTop = (rect.height - canvas.height * scale) / 2 + roi.y * scale;
+            assertClose(parseFloat(overlay.style.left), expLeft, 2, context + ': left ROI');
+            assertClose(parseFloat(overlay.style.top), expTop, 2, context + ': top ROI');
+            assertClose(parseFloat(overlay.style.width), roi.w * scale, 2, context + ': width ROI');
+            assertClose(parseFloat(overlay.style.height), roi.h * scale, 2, context + ': height ROI');
+        };
+
+        // 1. Abrir foto de 1599x1199 (> 1,2 Mpx) y poner vista previa en 'baja' (1265x948)
+        const W = 1599, H = 1199;
+        const lowFactor = Math.sqrt(1200000 / (W * H));
+        const lowW = Math.floor(W * lowFactor), lowH = Math.floor(H * lowFactor);
+        $('previewQuality').value = 'baja';
+        $('previewQuality').dispatchEvent(new win.Event('change', { bubbles: true }));
+        const photoA = await makePhotoFile(W, H, 110, 95, 85, 'panel_a.png');
+        feedFile($('uploadInput'), photoA, win);
+        await waitReady(lowW, lowH);
+
+        // 2. Importar JSON con constantes conocidas (identidad) y ROI
+        const origRoi = { x: 400, y: 300, w: 600, h: 450 };
+        const jsonPayload = {
+            software: 'ArqueoStretch',
+            version: '0.16.1',
+            image: { sourceWidth: W, sourceHeight: H, previewWidth: W, previewHeight: H },
+            processing: {
+                algorithm: 'pca_rgb',
+                intensityPercent: 30,
+                targetStd: 15,
+                levels: { black: 0, gamma: 100, white: 255 },
+                regionOfInterest: origRoi
+            },
+            derivedConstants: {
+                means: [0, 0, 0],
+                matrix: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+                stretchLow: 0,
+                stretchRange: 255
+            }
+        };
+        const makeJsonFile = () => new File([JSON.stringify(jsonPayload)], 'panel_a.json', { type: 'application/json' });
+        const importRestoredJson = async () => {
+            feedFile($('importJsonInput'), makeJsonFile(), win);
+            await waitFor(() =>
+                $('filterSelect').value === 'pca_rgb' &&
+                $('intensitySlider').value === '30' &&
+                !$('roiOverlay').classList.contains('hidden') &&
+                !$('saveBtn').disabled &&
+                !$('saveBtn').hasAttribute('aria-busy') &&
+                $('readout').dataset.kind === 'ok',
+            'importación JSON');
+        };
+        await importRestoredJson();
+        const lowExpectedRoi = scaleRegion(origRoi, { previewWidth: W, previewHeight: H }, { width: lowW, height: lowH });
+        const afterImport = await exportParams();
+        assertIdentityConstants(afterImport, 'tras importar JSON');
+        assert(JSON.stringify(afterImport.processing.regionOfInterest) === JSON.stringify(lowExpectedRoi), 'ROI inicial tras importar');
+        assertOverlayMatchesRoi(lowExpectedRoi, 'tras importar JSON');
+
+        // 3. Pulsar 1:1 (sube de 'baja' a 'native' 1599x1199): debe conservar constantes y recuperar ROI exacto
+        $('pixelView').click();
+        await waitReady(W, H);
+        await waitFor(() => $('pixelView').getAttribute('aria-pressed') === 'true', 'modo 1:1 activo');
+        const after1to1 = await exportParams();
+        assertIdentityConstants(after1to1, 'tras pulsar 1:1');
+        assert(JSON.stringify(after1to1.processing.regionOfInterest) === JSON.stringify(origRoi), 'ROI exacto en 1:1');
+        assertOverlayMatchesRoi(origRoi, 'en 1:1');
+
+        // 4. Cambiar resolución de vista previa de nuevo a 'baja': conserva constantes y ROI sin deriva
+        $('previewQuality').value = 'baja';
+        $('previewQuality').dispatchEvent(new win.Event('change', { bubbles: true }));
+        await waitReady(lowW, lowH);
+        const afterBackLow = await exportParams();
+        assertIdentityConstants(afterBackLow, 'al volver a vista baja');
+        assert(JSON.stringify(afterBackLow.processing.regionOfInterest) === JSON.stringify(lowExpectedRoi), 'ROI sin deriva en vista baja');
+        assertOverlayMatchesRoi(lowExpectedRoi, 'al volver a vista baja');
+
+        // 5. Modificar deliberadamente la intensidad: debe recalcular constantes
+        $('intensitySlider').value = '60';
+        $('intensitySlider').dispatchEvent(new win.Event('input', { bubbles: true }));
+        await waitReady(lowW, lowH);
+        const afterIntensity = await exportParams();
+        assert(afterIntensity.derivedConstants.means.some(v => Math.abs(v) > 1), 'cambiar intensidad debe recalcular constantes');
+
+        // 6. Reimportar JSON y cambiar deliberadamente el filtro: debe recalcular
+        await importRestoredJson();
+        $('filterSelect').value = 'yre';
+        $('filterSelect').dispatchEvent(new win.Event('change', { bubbles: true }));
+        await waitReady(lowW, lowH);
+        const afterFilter = await exportParams();
+        assert(afterFilter.processing.algorithm === 'yre' && afterFilter.derivedConstants.means.some(v => Math.abs(v) > 1),
+            'cambiar de filtro debe recalcular constantes');
+
+        // 7. Reimportar JSON y cargar otra fotografía: debe limpiar ROI y recalcular
+        await importRestoredJson();
+        const photoB = await makePhotoFile(W, H, 70, 120, 140, 'panel_b.png');
+        feedFile($('uploadInput'), photoB, win);
+        await waitFor(() =>
+            $('roiOverlay').classList.contains('hidden') &&
+            $('canvasView').width === lowW &&
+            $('canvasView').height === lowH &&
+            !$('saveBtn').disabled &&
+            !$('saveBtn').hasAttribute('aria-busy') &&
+            $('readout').dataset.kind === 'ok',
+        'carga de segunda fotografía');
+        const afterNewPhoto = await exportParams();
+        assert(!afterNewPhoto.processing.regionOfInterest, 'otra foto debe descartar el ROI previo');
+        assert(afterNewPhoto.derivedConstants.means.some(v => Math.abs(v) > 1), 'otra foto debe recalcular constantes');
+    } finally {
+        iframe.remove();
+        for (const [k, v] of Object.entries(savedStorage)) {
+            if (v === null) localStorage.removeItem(k);
+            else localStorage.setItem(k, v);
+        }
     }
 });
 

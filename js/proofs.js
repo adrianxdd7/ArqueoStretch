@@ -178,5 +178,5 @@ function render(target, comparing, ticket, settings) {
     };
     worker.postMessage({ request: ticket, image, filters, roi, scale,
         percent: ui.getActiveConfig().percent, levels: ui.getRenderParams().levels,
-        constants: ui.currentConstants }, [image.data.buffer]);
+        constants: ui.currentConstants || ui.restoredConstants }, [image.data.buffer]);
 }
