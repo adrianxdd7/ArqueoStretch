@@ -551,6 +551,24 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         const afterNewPhoto = await exportParams();
         assert(!afterNewPhoto.processing.regionOfInterest, 'otra foto debe descartar el ROI previo');
         assert(afterNewPhoto.derivedConstants.means.some(v => Math.abs(v) > 1), 'otra foto debe recalcular constantes');
+
+        await asyncTest('Cambio rápido entre familias y restauración ASW1 de 0.16.2', async () => {
+            for (const filter of ['dog', 'yre', 'unsharp_mask', 'lab']) {
+                $('filterSelect').value = filter;
+                $('filterSelect').dispatchEvent(new win.Event('change'));
+            }
+            $('shareCodeField').value = 'ASW1:' + btoa(JSON.stringify({
+                v: '0.16.2', filter: 'dog', intensityPercent: 65, black: 13, gamma: 137, white: 230
+            }));
+            $('btnApplyCode').click();
+            assert($('saveBtn').disabled, 'Exportación prematura');
+            await waitReady(lowW, lowH);
+            const params = await exportParams();
+            assert(params.processing.algorithm === 'dog' && !params.derivedConstants, 'Resultado de color atrasado');
+            assert(params.processing.intensityPercent === 65 && params.processing.levels.gamma === 137);
+            const shown = pixels($('canvasView'));
+            assert(shown.every((v, i) => i % 4 === 3 ? v === 255 : v === shown[i - i % 4]), 'DoG no es gris');
+        });
     } finally {
         iframe.remove();
         for (const [k, v] of Object.entries(savedStorage)) {
@@ -576,6 +594,8 @@ await workerTest('Calco: ráfagas, desactivación, error atrasado y cambio de im
     const controls = document.createElement('div');
     controls.hidden = true;
     controls.innerHTML = '<canvas id="shapeOverlayCanvas"></canvas><input id="shapeOverlayToggle" type="checkbox" checked>' +
+        '<button id="calcShapeBtn"></button><span id="shapeStatus"></span><input id="morphCleanupToggle">' +
+        '<button id="exportShapeProbBtn"></button><button id="exportShapeSilhouetteBtn"></button>' +
         '<button id="exportShapeContourBtn"></button><input id="shapeThreshold"><input id="morphRadius">' +
         '<span id="shapeThresholdValue"></span><span id="morphRadiusValue"></span>';
     document.body.appendChild(controls);
@@ -612,7 +632,8 @@ await workerTest('Calco: ráfagas, desactivación, error atrasado y cambio de im
         assert(!shape.cleanedMask && !$('shapeOverlayCanvas').classList.contains('hidden'));
         shape.onCleanupToggle(true);
         processor.imageVersion++;
-        shape.cleaning = null;
+        shape.reset();
+        Object.assign(shape, { probability, width: 9, height: 9 });
         shape.computeCleanedMask();
         shape.handleCleanupMessage(await send(worker, sent[3]));
         assert(shape.cleaning === sent[4].request && !shape.cleanedMask);
@@ -640,6 +661,17 @@ function identical(a, b, label) {
     const diff = a.findIndex((v, i) => v !== b[i]);
     assert(diff === -1, label + ': canal distinto en byte ' + diff);
 }
+
+await workerTest('Los diez realces de color conservan la salida de 0.16.2 al reutilizar memoria', async worker => {
+    const expected = {
+        yds: 3652331283, ybr: 1385825683, ybk: 4145326359, yre: 3205769578, lab: 659422316,
+        lds: 2457587504, lre: 4074093424, crgb: 3895908771, pca_rgb: 1583172364, yuv_stretch: 3853561521
+    };
+    for (const [filter, checksum] of Object.entries(expected)) {
+        const { dstUint8 } = await send(worker, { imgData: chart(13, 11), filter, targetStd: 30 });
+        assert(crc32(dstUint8) === checksum, 'Cambió ' + filter);
+    }
+});
 
 // Referencias de la exportación RGB de 0.16.2 (229a8b5), con alfa opaco.
 for (const [filter, checksum] of [['dog', 3002343592], ['unsharp_mask', 2438853812]]) {
@@ -747,6 +779,26 @@ for (const raw of [false, true]) {
         const sample = (x,y) => ctx.getImageData(x,y,1,1).data[1];
         if (raw) assert(sample(200,80) > sample(30,80), 'Gradiente RAW');
         else assert(sample(20,21)===21 && sample(120,250)===250, 'Escala de grises');
+    });
+}
+
+if (crossOriginIsolated && 'serviceWorker' in navigator) {
+    await asyncTest('PWA: aplicación, workers y LibRaw presentes en la caché activa', async () => {
+        const active = await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('Sin servicio activo')), 15000))
+        ]);
+        assert(active.active, 'Sin servicio activo');
+        const version = await (await fetch('./version.js')).text();
+        const key = 'arqueostretch-v' + version.match(/const APP_VERSION = "([^"]+)"/)[1];
+        assert(await caches.has(key), 'Falta ' + key);
+        const cache = await caches.open(key);
+        for (const path of ['index.html', 'tests.html', 'app.js', 'worker.js?isolated=1',
+            'worker/proofs.js?isolated=1', 'worker/structural-filters.js', 'worker/morphology.js',
+            'js/webgl-pipeline.js', 'js/shape-extractor.js', 'worker/photo-import.js',
+            'vendor/raw/libraw.js', 'vendor/raw/libraw.wasm']) {
+            assert((await cache.match('./' + path))?.ok, 'Falta en caché: ' + path);
+        }
     });
 }
 

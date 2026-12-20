@@ -12,6 +12,7 @@ const CACHE_NAME = 'arqueostretch-v' + APP_VERSION;
 const ASSETS = [
     './',
     './index.html',
+    './tests.html',
     './styles.css',
     './version.js',
     './app.js',

@@ -1102,11 +1102,6 @@ export const UIController = {
         window.dispatchEvent(new Event('as:levels'));
     },
 
-    /**
-     * kind: 'ok' | 'warn' | 'error' | 'busy'
-     * Los errores y avisos se muestran además sobre el visor, porque el panel
-     * de telemetría está oculto en pantalla limpia.
-     */
     processingPending() {
         return !!this.intensityTimer || this.processedFilter !== this.getActiveFilter();
     },
@@ -1123,6 +1118,7 @@ export const UIController = {
         }
     },
 
+    // Los errores y avisos también se muestran en pantalla limpia.
     updateStatus(msg, kind, opts) {
         this.syncExportButton();
         const node = el('telStatus');

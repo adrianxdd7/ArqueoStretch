@@ -1,6 +1,7 @@
 import { UIController as ui } from './ui-controller.js';
 import { RoiSelector } from './roi-selector.js';
 import { ZoomController as zoom } from './zoom-controller.js';
+import { ProcessingController } from './processing-controller.js';
 import { el } from './dom.js';
 
 // El orden prioriza los filtros más usados. Las miniaturas comparten
@@ -12,7 +13,7 @@ export const labels = {
     yuv_stretch: ['YCbCr', 'PCA'], dog: ['DoG', 'Grabados'], unsharp_mask: ['Enfoque', 'Textura']
 };
 
-let timer, worker, request = 0, lastKey, cachedImage, cachedSettings;
+let timer, worker, request = 0, lastKey, cachedVersion, cachedSettings;
 const buttons = new Map();
 const choices = ['original', 'yre', 'ybr', 'lab'];
 
@@ -106,8 +107,8 @@ export function scheduleProofs() {
     // cambian la foto, los niveles, la selección o la intensidad.
     const settings = JSON.stringify([ui.getActiveConfig().percent, ui.getRenderParams().levels,
         RoiSelector.getActiveRoi()]);
-    if (ui.currentOriginalData !== cachedImage) {
-        cachedImage = ui.currentOriginalData;
+    if (ProcessingController.imageVersion !== cachedVersion) {
+        cachedVersion = ProcessingController.imageVersion;
         cachedSettings = null;
         for (const canvas of document.querySelectorAll('#comparison canvas, #proofs canvas')) {
             canvas.width = canvas.height = 1;
@@ -139,6 +140,7 @@ function render(target, comparing, ticket, settings) {
     const ctx = canvas.getContext('2d');
     ctx.drawImage(original, 0, 0, w, h);
     const image = ctx.getImageData(0, 0, w, h);
+    canvas.width = canvas.height = 0;
     const region = RoiSelector.getActiveRoi();
     const roi = region && { x: region.x * w / original.width, y: region.y * h / original.height,
         w: region.w * w / original.width, h: region.h * h / original.height };

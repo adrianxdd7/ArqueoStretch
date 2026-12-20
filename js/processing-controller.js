@@ -64,16 +64,17 @@ export const ProcessingController = {
         this.busy = true;
         UIController.updateStatus("Calculando", "busy");
 
-        const bufferCopy = new Uint8ClampedArray(originalData.data.length);
-        bufferCopy.set(originalData.data);
-
-        this.worker.postMessage({
-            imgData: { width: originalData.width, height: originalData.height, data: bufferCopy },
-            filter: filterValue,
-            targetStd, constants,
-            version: this.imageVersion,
-            roi: roi || null
-        }, [bufferCopy.buffer]);
+        try {
+            const data = originalData.data.slice();
+            this.worker.postMessage({
+                imgData: { width: originalData.width, height: originalData.height, data },
+                filter: filterValue, targetStd, constants,
+                version: this.imageVersion, roi: roi || null
+            }, [data.buffer]);
+        } catch {
+            this.busy = false;
+            UIController.updateStatus("No se pudo preparar la vista previa.", "error");
+        }
     },
 
     /**
@@ -86,7 +87,12 @@ export const ProcessingController = {
             if (!this.worker) { reject(new Error("el procesador de imagen no está disponible")); return; }
             const jobId = this.nextJobId++;
             this.exportJobs.set(jobId, { resolve, reject });
-            this.worker.postMessage({ type: 'export', jobId, ...job });
+            try {
+                this.worker.postMessage({ type: 'export', jobId, ...job });
+            } catch (error) {
+                this.exportJobs.delete(jobId);
+                reject(error);
+            }
         });
     },
 

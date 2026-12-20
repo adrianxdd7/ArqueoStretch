@@ -190,7 +190,7 @@ function handleShapeClean(data) {
         const mask = probability;
         for (let i = 0; i < n; i++) mask[i] = (probability[i] >= t) ? 255 : 0;
 
-        const cleaned = morphologicalOpen(mask, width, height, Math.max(0, Math.round(radius) || 0));
+        const cleaned = morphologicalOpen(mask, width, height, Math.max(0, Math.round(radius) || 0), mask);
 
         self.postMessage({ type: 'shape_clean', request: data.request, mask: cleaned, width, height, version }, [cleaned.buffer]);
     } catch (err) {
@@ -225,15 +225,20 @@ async function handleExport(job) {
         throw new Error("No se pudo volver a abrir la imagen original para exportarla.");
     }
 
+    let result;
     try {
-        await exportBitmap(job, bitmap, report);
+        result = await exportBitmap(job, bitmap, report);
     } finally {
         bitmap.close();
     }
+    const { png, width, height } = result;
+    report('comprimiendo', 1);
+    const out = await png.finish();
+    self.postMessage({ type: 'export', jobId, blob: out, width, height });
 }
 
 async function exportBitmap(job, bitmap, report) {
-    const { jobId, constants, kind, amount, levels, previewWidth } = job;
+    const { constants, kind, amount, levels, previewWidth } = job;
     const mode = job.mode || 'processed';
     const W = bitmap.width, H = bitmap.height;
     if (!W || !H) throw new Error("La imagen original no tiene dimensiones utilizables.");
@@ -317,10 +322,7 @@ async function exportBitmap(job, bitmap, report) {
 
     canvas.width = canvas.height = 0;
 
-    report('comprimiendo', 1);
-    const out = await png.finish();
-
-    self.postMessage({ type: 'export', jobId, blob: out, width: outW, height: H });
+    return { png, width: outW, height: H };
 }
 
 /**
@@ -346,7 +348,7 @@ async function handleShapeExport(job, bitmap, W, H, report) {
 }
 
 async function handleShapeExportPlain(job, bitmap, W, H, report) {
-    const { jobId, kind, shapeConstants, shapeThreshold } = job;
+    const { kind, shapeConstants, shapeThreshold } = job;
     if (!shapeConstants) throw new Error("Todavía no se ha calculado la clasificación pintura/soporte.");
 
     const isSilhouette = (kind === 'shape_silhouette');
@@ -388,10 +390,7 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
 
     canvas.width = canvas.height = 0;
 
-    report('comprimiendo', 1);
-    const out = await png.finish();
-
-    self.postMessage({ type: 'export', jobId, blob: out, width: W, height: H });
+    return { png, width: W, height: H };
 }
 
 /**
@@ -413,7 +412,7 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
  * pipeline.
  */
 async function handleShapeExportCleaned(job, bitmap, W, H, report) {
-    const { jobId, shapeConstants, shapeThreshold, morphRadius, previewWidth } = job;
+    const { shapeConstants, shapeThreshold, morphRadius, previewWidth } = job;
     if (!shapeConstants) throw new Error("Todavía no se ha calculado la clasificación pintura/soporte.");
 
     const resScale = (previewWidth > 0) ? (W / previewWidth) : 1;
@@ -449,7 +448,7 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
         report('analizando', (y0 + rows) / H * 0.4);
     }
 
-    const cleaned = morphologicalOpen(mask, W, H, radius);
+    const cleaned = morphologicalOpen(mask, W, H, radius, mask);
 
     // --- Pasada 2: volver a decodificar y escribir el PNG con la máscara limpia ---
     const png = new PngWriter(W, H, true);
@@ -476,8 +475,5 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
 
     canvas.width = canvas.height = 0;
 
-    report('comprimiendo', 1);
-    const out = await png.finish();
-
-    self.postMessage({ type: 'export', jobId, blob: out, width: W, height: H });
+    return { png, width: W, height: H };
 }
