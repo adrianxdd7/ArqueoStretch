@@ -352,6 +352,22 @@ vertical que se descarta después. Sus radios se escalan con la relación entre 
 previsualización y el original; si no, el efecto saldría mucho más fino en la
 exportación que en pantalla.
 
+Desde 0.16.3, el visor, las miniaturas y la exportación estructural usan el
+mismo cálculo de luminancia. El enfoque suma a cada canal el mismo detalle
+de luminancia. DoG genera una escala de grises. Ambos redondean a 8 bits
+antes de aplicar los niveles, como en la exportación de 0.16.2. El cálculo
+se ejecuta en segundo plano y puede tardar al cambiar de filtro en una
+foto grande. Los ajustes de niveles siguen siendo interactivos en WebGL2.
+
+Para comprobar la coincidencia píxel a píxel, usa el PNG procesado y una vista
+con las mismas dimensiones que la fuente. Una miniatura o vista reducida
+trabaja con píxeles remuestreados. El JPEG añade compresión con pérdida.
+
+En Calco, al modificar el umbral o el radio con la limpieza activada se
+oculta la capa anterior hasta que termina la nueva máscara. El botón de SVG
+se habilita cuando ya puede trazar esa máscara. El contorno sigue teniendo
+la resolución de trabajo y la silueta PNG se calcula a resolución completa.
+
 ### El PNG está escrito a mano
 
 `worker/png-writer.js` genera el PNG byte a byte: firma, `IHDR`, bloques

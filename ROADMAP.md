@@ -16,6 +16,8 @@ Herramienta libre para arqueología de campo y gabinete, independiente de DStret
 
 ## 0.16.x — estabilizar primero (P0)
 
+Avance del 20-12-2026. La 0.16.2 publicada conserva las constantes importadas y la selección al cambiar de resolución. En la PR #6 de 0.16.3 se prueban la vigencia del calco, DoG, enfoque, las diez salidas de color, ASW1 y la recuperación WebGL2. La suite de revisión pasó con DNG sintético y comprobación de caché en Vercel. Quedan pendientes la aceptación, el revelado RAW sin conexión, dispositivos físicos y fotografías reales autorizadas. Ver [TESTING.md](TESTING.md) para repetir las comparaciones.
+
 - [ ] Ejecutar suite completa, build con RAW y prueba offline; anotar entorno y resultados.
 - [ ] Crear conjunto de pruebas pequeñas, con licencia y sin localizaciones sensibles. Mantener los TIFF/DNG sintéticos y añadir TIFF RGB 8/16 bits, endian, compresiones admitidas, orientación, alfa y casos inválidos.
 - [ ] Cuando se disponga de fotografías RAW reales autorizadas, validar DNG/NEF/ARW/CR2/CR3 según disponibilidad; registrar cámara, compresión y resultado real, sin prometer cobertura total.

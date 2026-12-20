@@ -14,6 +14,15 @@ Si `py` no existe, usa `python server.py` (en Unix, `python3 server.py`). Abrir 
 
 La suite en tests.html incluye matemáticas, traducciones y layout, CRC/PNG, clasificación, interacción con workers, JSON/ROI, miniaturas y ejemplos generados TIFF 16 bits rotado y DNG Bayer sin miniatura. No sustituye a imágenes reales ni a pruebas de interfaz.
 
+## Regresión de 0.16.3
+
+En un despliegue aislado con LibRaw y service worker se esperan **36 pruebas**. Comprobar de forma explícita el DNG y la presencia de LibRaw en caché. Sin aislamiento se omiten esas dos comprobaciones. Si la página de pruebas procede de una instalación anterior, abrir primero la aplicación y recargar tras la actualización del service worker. Si la consola indica una importación ausente, comprobar la versión servida antes de interpretar el resultado.
+
+- Referencia de 0.16.2 en `229a8b5`. Carta determinista de 13 × 11 píxeles RGB8, sin ROI. Los diez realces de color usan `targetStd = 30`. Para DoG y enfoque se usan intensidad del 65 %, negro 13, gamma 1,37 y blanco 230. Los CRC32 se calculan sobre RGBA sin comprimir. Además se compara cada byte del visor y la miniatura con el PNG decodificado a igual resolución. La tolerancia es cero en estas pruebas.
+- El caso de rampa de 19 × 1450 conserva el origen de la segunda banda de una foto de 3840 píxeles de ancho. Sin ese origen la interpolación de DoG puede alterar un nivel de gris. Comprobar también la exportación completa con diagonales y cruces de bandas.
+- La prueba de pérdida de contexto utiliza dos ciclos de `WEBGL_lose_context`. Si la extensión no está disponible, marcar la prueba como no verificada en ese navegador. No equivale a simular un fallo físico de GPU.
+- Comprobar las máscaras con arrastres rápidos, desactivación durante la limpieza, cambio de foto y exportación inmediata de SVG. El PNG se vuelve a calcular sobre la fuente completa, por lo que el SVG en vista reducida no es una referencia píxel a píxel del PNG.
+
 ## Lista antes de publicar (anotar resultado, navegador/dispositivo)
 
 | Área | Comprobación mínima |
