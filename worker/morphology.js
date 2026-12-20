@@ -50,8 +50,7 @@ function slidingWindowPass(src, n, radius, out, useMax) {
  * (unos pocos píxeles) la diferencia visual es inapreciable, y a cambio el
  * filtro es independiente del radio en vez de crecer con su cuadrado.
  */
-function morphPass(mask, w, h, radius, useMax, out) {
-    const tmp = new Uint8Array(w * h);
+function morphPass(mask, w, h, radius, useMax, out, tmp) {
     const rowBuf = new Uint8Array(w), rowOut = new Uint8Array(w);
     for (let y = 0; y < h; y++) {
         rowBuf.set(mask.subarray(y * w, y * w + w));
@@ -73,9 +72,11 @@ function morphPass(mask, w, h, radius, useMax, out) {
  */
 export function morphologicalOpen(mask, w, h, radius) {
     if (radius <= 0) return mask.slice();
-    const eroded = new Uint8Array(w * h);
-    morphPass(mask, w, h, radius, false, eroded);
+    // Cada pasada lee todas las filas en tmp antes de escribir columnas.
+    // Es seguro reutilizar el resultado de la erosión para la dilatación.
+    const tmp = new Uint8Array(w * h);
     const opened = new Uint8Array(w * h);
-    morphPass(eroded, w, h, radius, true, opened);
+    morphPass(mask, w, h, radius, false, opened, tmp);
+    morphPass(opened, w, h, radius, true, opened, tmp);
     return opened;
 }

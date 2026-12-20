@@ -5,6 +5,7 @@
 import { el } from './dom.js';
 import { percentToValue, valueToPercent } from './intensity-scale.js';
 import { readAnalysis } from './analysis-parameters.js';
+import { structuralAmount } from '../worker/structural-filters.js';
 import { VALID_FILTERS } from './filters.js';
 import { paintRange, clampToSlider } from './sliders.js';
 import { Dialog } from './dialog.js';
@@ -26,6 +27,7 @@ import { ShapeExtractor } from './shape-extractor.js';
 export const UIController = {
     currentOriginalData: null,
     currentProcessedData: null,
+    processedFilter: null,
     currentAlgMode: 'pca_rgb',
     isLabMode: false,
     isHoldingOriginal: false,
@@ -173,7 +175,18 @@ export const UIController = {
         el('versionLabel').textContent = 'v' + APP_VERSION;
 
         try {
-            WebGL2Pipeline.init(el('canvasView'));
+            WebGL2Pipeline.init(el('canvasView'), {
+                lost: () => this.updateStatus("Se ha perdido el contexto gráfico.", "warn"),
+                failed: () => this.updateStatus("No se pudo recuperar el visor. Recarga la página.", "error"),
+                restored: () => {
+                    if (this.isHoldingOriginal || !this.currentProcessedData) {
+                        WebGL2Pipeline.render(this.currentOriginalData, false, { black: 0, gamma: 1, white: 255 });
+                    } else {
+                        this.requestWebGLRender();
+                    }
+                    if (!ProcessingController.busy && !ExportManager.exporting) this.updateStatus("Listo", "ok");
+                }
+            });
         } catch (err) {
             this.showFatalError("ArqueoStretch no puede arrancar en este navegador.", err.message);
             return;
@@ -745,7 +758,7 @@ export const UIController = {
             this.isHoldingOriginal = true;
             marcarComparando(true);
             WebGL2Pipeline.invalidateTexture();
-            WebGL2Pipeline.render(this.currentOriginalData, 0, { black: 0, gamma: 1.0, white: 255 }, 0);
+            WebGL2Pipeline.render(this.currentOriginalData, false, { black: 0, gamma: 1.0, white: 255 });
         };
 
         const moveHold = (e) => {
@@ -853,6 +866,14 @@ export const UIController = {
     /* ---------------- Pipeline ---------------- */
 
     loadBitmapIntoPipeline(bitmap, sourceBlob) {
+        try {
+            this.loadPreview(bitmap, sourceBlob);
+        } finally {
+            bitmap.close();
+        }
+    },
+
+    loadPreview(bitmap, sourceBlob) {
         const srcW = bitmap.width;
         const srcH = bitmap.height;
         this.sourceSize = { width: srcW, height: srcH };
@@ -893,6 +914,7 @@ export const UIController = {
         ProcessingController.imageVersion++;
         ProcessingController.pending = null;
         this.currentProcessedData = null;
+        this.processedFilter = null;
         this.currentConstants = null;
         this.restoredConstants = null;
         this.restoredRoi = null;
@@ -955,7 +977,7 @@ export const UIController = {
         glCanvas.classList.remove('hidden');
 
         WebGL2Pipeline.invalidateTexture();
-        WebGL2Pipeline.render(this.currentOriginalData, 0, { black: 0, gamma: 1.0, white: 255 }, 0);
+        WebGL2Pipeline.render(this.currentOriginalData, false, { black: 0, gamma: 1.0, white: 255 });
 
         if (esPrevia && this.sourceBlob) {
             Toast.show(
@@ -985,7 +1007,6 @@ export const UIController = {
 
         if (!this.isLabMode && !this.reloadingSameImage) this.applyPresetValues();
         else this.dispatchProcessing(preservedConstants);
-        bitmap.close();
     },
 
     updatePreviewReadout(w, h) {
@@ -1045,25 +1066,21 @@ export const UIController = {
     getRenderParams() {
         const filterValue = this.getActiveFilter();
         const targetStd = percentToValue(el('intensitySlider').value, filterValue);
-        let glFilterMode = 0;
-        if (filterValue === 'dog') glFilterMode = 1;
-        else if (filterValue === 'unsharp_mask') glFilterMode = 2;
-
         return {
-            glFilterMode,
+            structural: filterValue === 'dog' || filterValue === 'unsharp_mask',
             levels: {
                 black: parseFloat(el('sliderBlack').value),
                 gamma: parseFloat(el('sliderGamma').value) / 100.0,
                 white: parseFloat(el('sliderWhite').value)
             },
-            filterAmount: filterValue === 'dog' ? (targetStd / 5.0) : (targetStd / 45.0)
+            filterAmount: structuralAmount(filterValue, targetStd)
         };
     },
 
     requestWebGLRender() {
         if (!this.currentProcessedData || this.isHoldingOriginal) return;
         const p = this.getRenderParams();
-        WebGL2Pipeline.render(this.currentProcessedData, p.glFilterMode, p.levels, p.filterAmount);
+        WebGL2Pipeline.render(this.currentProcessedData, p.structural, p.levels);
         HistogramController.schedule();
     },
 
@@ -1073,7 +1090,7 @@ export const UIController = {
         if (!this.currentProcessedData) return;
         const p = this.getRenderParams();
         WebGL2Pipeline.invalidateTexture();
-        WebGL2Pipeline.render(this.currentProcessedData, p.glFilterMode, p.levels, p.filterAmount);
+        WebGL2Pipeline.render(this.currentProcessedData, p.structural, p.levels);
     },
 
     updateLevelLabels() {
@@ -1090,12 +1107,14 @@ export const UIController = {
      * Los errores y avisos se muestran además sobre el visor, porque el panel
      * de telemetría está oculto en pantalla limpia.
      */
+    processingPending() {
+        return !!this.intensityTimer || this.processedFilter !== this.getActiveFilter();
+    },
+
     syncExportButton() {
         const button = el('saveBtn');
         if (!button || !this.currentOriginalData) return;
-        const filter = this.getActiveFilter();
-        const waiting = !!this.intensityTimer || (filter !== 'dog' && filter !== 'unsharp_mask' &&
-            this.currentConstants?.filter !== filter);
+        const waiting = this.processingPending();
         button.disabled = waiting || ExportManager.exporting;
         if (button.hasAttribute('aria-busy') !== waiting) {
             if (waiting) button.setAttribute('aria-busy', 'true');

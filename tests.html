@@ -480,6 +480,28 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         assert(JSON.stringify(afterImport.processing.regionOfInterest) === JSON.stringify(lowExpectedRoi), 'ROI inicial tras importar');
         assertOverlayMatchesRoi(lowExpectedRoi, 'tras importar JSON');
 
+        await asyncTest('WebGL2: dos pérdidas y restauraciones con JSON y ROI', async () => {
+            const canvas = $('canvasView');
+            const gl = canvas.getContext('webgl2');
+            const before = pixels(canvas);
+            assert(before.some((v, i) => i % 4 !== 3 && v > 0), 'Visor inicialmente vacío');
+            for (let cycle = 0; cycle < 2; cycle++) {
+                const ext = gl.getExtension('WEBGL_lose_context');
+                assert(ext, 'WEBGL_lose_context no disponible');
+                let lost = false, restored = false;
+                canvas.addEventListener('webglcontextlost', e => { lost = e.defaultPrevented; }, { once: true });
+                canvas.addEventListener('webglcontextrestored', () => { restored = true; }, { once: true });
+                ext.loseContext();
+                await waitFor(() => lost, 'cancelación de la pérdida de contexto', 3000);
+                ext.restoreContext();
+                await waitFor(() => restored, 'restauración de WebGL2', 5000);
+                identical(pixels(canvas), before, 'Visor restaurado');
+                const params = await exportParams();
+                assertIdentityConstants(params, 'tras restaurar WebGL2');
+                assert(JSON.stringify(params.processing.regionOfInterest) === JSON.stringify(lowExpectedRoi));
+            }
+        });
+
         // 3. Pulsar 1:1 (sube de 'baja' a 'native' 1599x1199): debe conservar constantes y recuperar ROI exacto
         $('pixelView').click();
         await waitReady(W, H);
@@ -543,6 +565,127 @@ await workerTest("Miniaturas del visor", async worker => {
         levels: { black: 0, gamma: 1, white: 255 }, scale: 1, request: 1 });
     assert(image.width === width && image.height === height, 'Miniatura inválida');
 }, './worker/proofs.js?isolated=1');
+
+import { ShapeExtractor as shape } from './js/shape-extractor.js';
+import { ProcessingController as processor } from './js/processing-controller.js';
+import { WebGL2Pipeline as pipeline } from './js/webgl-pipeline.js';
+import { percentToValue } from './js/intensity-scale.js';
+import { applyStructuralScaled, structuralScales } from './worker/structural-filters.js';
+
+await workerTest('Calco: ráfagas, desactivación, error atrasado y cambio de imagen', async worker => {
+    const controls = document.createElement('div');
+    controls.hidden = true;
+    controls.innerHTML = '<canvas id="shapeOverlayCanvas"></canvas><input id="shapeOverlayToggle" type="checkbox" checked>' +
+        '<button id="exportShapeContourBtn"></button><input id="shapeThreshold"><input id="morphRadius">' +
+        '<span id="shapeThresholdValue"></span><span id="morphRadiusValue"></span>';
+    document.body.appendChild(controls);
+    const $ = id => controls.querySelector('#' + id);
+    const sent = [];
+    // Retener respuestas a voluntad, sin depender de cuánto tarde una CPU.
+    processor.worker = { postMessage: job => sent.push(job) };
+    const probability = Uint8Array.from({ length: 81 }, (_, i) =>
+        i % 9 < 5 ? 220 : i === 43 ? 250 : 100);
+    Object.assign(shape, { probability, width: 9, height: 9, threshold: 0.1, morphRadius: 0 });
+    try {
+        shape.onCleanupToggle(true);
+        for (const value of [25, 99, 60]) {
+            $('shapeThreshold').value = value;
+            shape.onThresholdChange();
+        }
+        for (const value of [3, 0, 1]) {
+            $('morphRadius').value = value;
+            shape.onMorphRadiusChange();
+        }
+        assert(sent.length === 1 && $('exportShapeContourBtn').disabled, 'Se encolaron copias intermedias');
+        const early = await send(worker, sent[0]);
+        shape.handleCleanupMessage(early);
+        assert(!shape.cleanedMask && sent.length === 2, 'Se publicó la primera máscara');
+        assert(sent[1].threshold === 0.6 && sent[1].radius === 1);
+        shape.handleCleanupMessage({ ...early, error: 'tardío' });
+        shape.handleCleanupMessage(await send(worker, sent[1]));
+        assert(shape.cleanedMask.every((v, i) => v === (i % 9 < 5 ? 255 : 0)), 'Umbral o radio obsoleto');
+        assert(!$('exportShapeContourBtn').disabled && !$('shapeOverlayCanvas').classList.contains('hidden'));
+        shape.computeCleanedMask();
+        assert(!shape.cleanedMask && $('shapeOverlayCanvas').classList.contains('hidden'));
+        shape.onCleanupToggle(false);
+        shape.handleCleanupMessage(await send(worker, sent[2]));
+        assert(!shape.cleanedMask && !$('shapeOverlayCanvas').classList.contains('hidden'));
+        shape.onCleanupToggle(true);
+        processor.imageVersion++;
+        shape.cleaning = null;
+        shape.computeCleanedMask();
+        shape.handleCleanupMessage(await send(worker, sent[3]));
+        assert(shape.cleaning === sent[4].request && !shape.cleanedMask);
+        shape.handleCleanupMessage(await send(worker, sent[4]));
+        assert(shape.cleanedMask && probability[43] === 250, 'Se alteró el mapa de probabilidad');
+    } finally {
+        processor.worker = null;
+        controls.remove();
+    }
+});
+
+const chart = (w, h) => new ImageData(Uint8ClampedArray.from({ length: w*h*4 },
+    (_, i) => i % 4 === 3 ? 255 : (i*73 + Math.floor(i/17)*41) % 256), w, h);
+const levels = { black: 13, gamma: 1.37, white: 230 };
+
+function pixels(canvas) {
+    const copy = new OffscreenCanvas(canvas.width, canvas.height);
+    const ctx = copy.getContext('2d');
+    ctx.drawImage(canvas, 0, 0);
+    return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+}
+
+function identical(a, b, label) {
+    assert(a.length === b.length, label + ': dimensiones');
+    const diff = a.findIndex((v, i) => v !== b[i]);
+    assert(diff === -1, label + ': canal distinto en byte ' + diff);
+}
+
+// Referencias de la exportación RGB de 0.16.2 (229a8b5), con alfa opaco.
+for (const [filter, checksum] of [['dog', 3002343592], ['unsharp_mask', 2438853812]]) {
+    await workerTest(filter + ': visor WebGL2, miniatura y PNG a 1:1 frente a 0.16.2', async worker => {
+        const image = chart(13, 11);
+        const source = new OffscreenCanvas(13, 11);
+        source.getContext('2d').putImageData(image, 0, 0);
+        const percent = 65;
+        const targetStd = percentToValue(percent, filter);
+        const amount = targetStd / (filter === 'dog' ? 5 : 45);
+        const result = await send(worker, { type: 'export', kind: filter, previewWidth: 13,
+            amount, levels, blob: await source.convertToBlob() });
+        const bitmap = await createImageBitmap(result.blob);
+        const reference = pixels(bitmap);
+        bitmap.close();
+        assert(crc32(reference) === checksum, 'Cambió la exportación de referencia');
+        const preview = await send(worker, { imgData: image, filter, targetStd });
+        const canvas = document.createElement('canvas');
+        canvas.width = 13;
+        canvas.height = 11;
+        pipeline.init(canvas);
+        pipeline.render(new ImageData(preview.dstUint8, 13, 11), true, levels);
+        identical(pixels(canvas), reference, 'Visor');
+        const proofs = new Worker('./worker/proofs.js?isolated=1', { type: 'module' });
+        try {
+            const proof = await send(proofs, { image, filters: [filter], levels, percent, scale: 1 });
+            identical(proof.image.data, reference, 'Miniatura');
+        } finally { proofs.terminate(); }
+    });
+
+    test(filter + ': juntas con radio fraccionario, extremos y bordes', () => {
+        const w = 17, h = 59, src = chart(w, h).data;
+        const scales = structuralScales(filter, 1.375);
+        const margin = Math.ceil(2 * scales.b) + 2;
+        const whole = new Uint8Array(w*h*3), strips = new Uint8Array(w*h*3);
+        for (const amount of [0, 50]) {
+            applyStructuralScaled(src, w, h, 0, h, whole, 3, filter, amount, null, scales);
+            for (let y = 0; y < h; y += 7) {
+                const start = Math.max(0, y - margin), end = Math.min(h, y + 7 + margin);
+                applyStructuralScaled(src.subarray(start*w*4, end*w*4), w, end-start, y-start,
+                    Math.min(7, h-y), strips.subarray(y*w*3), 3, filter, amount, null, scales);
+            }
+            identical(whole, strips, 'Junta');
+        }
+    });
+}
 
 import { ImageLoader } from './js/image-loader.js';
 
