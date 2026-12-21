@@ -41,62 +41,97 @@ function blurRowH(lumaRow, w, scale, out) {
     }
 }
 
+// El tamaño de banda de 0.16.2 también determina el origen de la
+// interpolación vertical. Compartirlo evita diferencias de redondeo a 1:1.
+export function stripHeight(width) {
+    return Math.max(1, Math.floor(4000000 / width));
+}
+
+export function structuralMargin(scale) {
+    return Math.ceil(2 * 4.0 * scale) + 2;
+}
+
+export function applyStructuralPreview(src, w, h, dst, kind, intensity, lut, scale = 1) {
+    applyStructuralScaled(src, w, h, 0, h, dst, 4, kind,
+        structuralAmount(kind, intensity), lut, structuralScales(kind, scale),
+        { rows: stripHeight(w), margin: structuralMargin(scale) });
+}
+
+export function structuralScales(kind, scale = 1) {
+    return { a: (kind === 'dog' ? 1.2 : 1.8) * scale, b: 4 * scale };
+}
+
+export function structuralAmount(kind, intensity) {
+    return intensity / (kind === 'dog' ? 5 : 45);
+}
+
 /**
  * Aplica DoG o máscara de enfoque a una banda, con los radios ya escalados
  * a la resolución real. srcData cubre las filas con margen; se devuelven
  * solo las útiles.
  */
 export function applyStructuralScaled(srcData, srcW, srcH, offsetY, outRows, dst, dstChannels,
-                               kind, amount, levelsLut, scales) {
-    const luma = new Float32Array(srcW * srcH);
-    for (let i = 0, n = srcW * srcH; i < n; i++) {
-        const s = i * 4;
-        luma[i] = lumaOf(srcData[s], srcData[s + 1], srcData[s + 2]);
+                               kind, amount, levelsLut, scales, bands = null) {
+    // Solo se retienen filas del vecindario. El término central (j = 0)
+    // guarda la fila antes de escribir en ella, incluso si srcData === dst
+    // en la vista RGBA. Se conserva el redondeo Float32 de luminancia y
+    // desenfoque horizontal, y la acumulación vertical en doble precisión.
+    const luma = new Float32Array(srcW);
+    const fine = new Float64Array(srcW);
+    const coarse = kind === 'dog' ? new Float64Array(srcW) : null;
+    const cacheA = new Map(), cacheB = new Map();
+    const pool = [];
+
+    function getRow(cache, scale, y) {
+        let row = cache.get(y);
+        if (!row) {
+            row = pool.pop() || new Float32Array(srcW);
+            for (let x = 0, s = y * srcW * 4; x < srcW; x++, s += 4) {
+                luma[x] = lumaOf(srcData[s], srcData[s + 1], srcData[s + 2]);
+            }
+            blurRowH(luma, srcW, scale, row);
+            cache.set(y, row);
+        }
+        return row;
     }
 
-    const cacheA = new Map(), cacheB = new Map();
-
-    const getRow = (cache, scale, y) => {
-        const yy = y < 0 ? 0 : (y > srcH - 1 ? srcH - 1 : y);
-        let row = cache.get(yy);
-        if (row) return row;
-        row = new Float32Array(srcW);
-        blurRowH(luma.subarray(yy * srcW, yy * srcW + srcW), srcW, scale, row);
-        cache.set(yy, row);
-        return row;
-    };
-
-    const vBlur = (cache, scale, x, y) => {
-        let acc = 0;
-        for (let j = -2; j <= 2; j++) {
-            let sy = y + j * scale;
-            if (sy < 0) sy = 0; else if (sy > srcH - 1) sy = srcH - 1;
-            const y0 = sy | 0;
-            const y1 = y0 + 1 > srcH - 1 ? srcH - 1 : y0 + 1;
-            const f = sy - y0;
-            const rA = getRow(cache, scale, y0), rB = getRow(cache, scale, y1);
-            acc += BINOMIAL[j + 2] * (rA[x] + (rB[x] - rA[x]) * f);
+    function blurRowV(cache, scale, y, origin, out) {
+        const first = Math.floor(y - 2 * scale);
+        for (const [key, row] of cache) {
+            if (key < first) {
+                cache.delete(key);
+                pool.push(row);
+            }
         }
-        return acc;
-    };
-
-    const keep = Math.ceil(2 * scales.b) + 3;
+        out.fill(0);
+        for (let j = -2; j <= 2; j++) {
+            // Obtener la fracción ANTES de sumar el origen. En coordenadas
+            // absolutas, y + 1.2 puede caer al otro lado de un semitono DoG.
+            const sy = Math.max(0, Math.min(srcH - 1 - origin, (y - origin) + j * scale));
+            const local = sy | 0;
+            const f = sy - local;
+            const y0 = origin + local;
+            const rA = getRow(cache, scale, y0);
+            const rB = f ? getRow(cache, scale, y0 + 1) : rA;
+            const weight = BINOMIAL[j + 2];
+            for (let x = 0; x < srcW; x++) {
+                out[x] += weight * (rA[x] + (rB[x] - rA[x]) * f);
+            }
+        }
+    }
 
     for (let outY = 0; outY < outRows; outY++) {
         const y = offsetY + outY;
-
-        for (const cache of [cacheA, cacheB]) {
-            for (const key of cache.keys()) {
-                if (key < y - keep || key > y + keep) cache.delete(key);
-            }
-        }
+        const origin = bands ? Math.max(0, y - y % bands.rows - bands.margin) : 0;
+        blurRowV(cacheA, scales.a, y, origin, fine);
+        if (coarse) blurRowV(cacheB, scales.b, y, origin, coarse);
 
         for (let x = 0; x < srcW; x++) {
             const d = (outY * srcW + x) * dstChannels;
-            const a = vBlur(cacheA, scales.a, x, y);
+            const a = fine[x];
 
             if (kind === 'dog') {
-                const b = vBlur(cacheB, scales.b, x, y);
+                const b = coarse[x];
                 let v = ((a - b) / 255.0) * amount + 0.5;
                 v = v < 0 ? 0 : (v > 1 ? 1 : v);
                 const out = Math.round(v * 255);
@@ -104,7 +139,7 @@ export function applyStructuralScaled(srcData, srcW, srcH, offsetY, outRows, dst
                 dst[d] = fin; dst[d + 1] = fin; dst[d + 2] = fin;
             } else {
                 const s = (y * srcW + x) * 4;
-                const l = luma[y * srcW + x];
+                const l = Math.fround(lumaOf(srcData[s], srcData[s + 1], srcData[s + 2]));
                 for (let c = 0; c < 3; c++) {
                     const base = srcData[s + c];
                     const blurredC = a + (base - l);

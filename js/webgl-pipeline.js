@@ -1,3 +1,5 @@
+import { buildLevelsLut } from '../worker/stretch.js';
+
 // =========================================================================
 // ArqueoStretch - js/webgl-pipeline.js
 // Pipeline de GPU (WebGL2)
@@ -5,6 +7,8 @@
 export const WebGL2Pipeline = {
     gl: null, program: null, texture: null, vao: null,
     uniforms: {},
+    lost: false,
+    levelsTexture: null,
     lastTextureSource: null,
     maxTextureSize: 4096,
 
@@ -19,8 +23,10 @@ export const WebGL2Pipeline = {
     fragmentShaderSource: `#version 300 es
         precision highp float;
         in vec2 vTexCoord; out vec4 fragColor;
-        uniform sampler2D uTexture; uniform vec2 uResolution;
-        uniform int uFilterMode; uniform vec3 uLevels; uniform float uFilterAmount;
+        uniform highp sampler2D uTexture;
+        uniform highp sampler2D uLut;
+        uniform bool uUseLut;
+        uniform vec3 uLevels;
 
         vec3 applyLevels(vec3 color) {
             float range = max(uLevels.z - uLevels.x, 1e-5);
@@ -28,38 +34,23 @@ export const WebGL2Pipeline = {
             return pow(outputColor, vec3(1.0 / uLevels.y));
         }
 
-        vec3 getGaussianBlur(vec2 coord, float radiusScale) {
-            vec2 texelSize = vec2(1.0) / uResolution;
-            vec3 accum = vec3(0.0); float totalWeight = 0.0;
-            float kernel[5] = float[](0.0625, 0.25, 0.375, 0.25, 0.0625);
-            for (int i = -2; i <= 2; i++) {
-                for (int j = -2; j <= 2; j++) {
-                    vec2 offset = vec2(float(i), float(j)) * texelSize * radiusScale;
-                    float weight = kernel[i + 2] * kernel[j + 2];
-                    accum += texture(uTexture, clamp(coord + offset, vec2(0.0), vec2(1.0))).rgb * weight;
-                    totalWeight += weight;
-                }
-            }
-            return accum / totalWeight;
+        float lookup(float value) {
+            return texelFetch(uLut, ivec2(int(round(value * 255.0)), 0), 0).r;
         }
 
         void main() {
-            vec3 baseColor = texture(uTexture, vTexCoord).rgb;
-            vec3 finalColor = baseColor;
-            if (uFilterMode == 1) {
-                vec3 blurFine = getGaussianBlur(vTexCoord, 1.2);
-                vec3 blurCoarse = getGaussianBlur(vTexCoord, 4.0);
-                float lumaFine = dot(blurFine, vec3(0.299, 0.587, 0.114));
-                float lumaCoarse = dot(blurCoarse, vec3(0.299, 0.587, 0.114));
-                finalColor = vec3((lumaFine - lumaCoarse) * uFilterAmount + 0.5);
-            } else if (uFilterMode == 2) {
-                vec3 blurred = getGaussianBlur(vTexCoord, 1.8);
-                finalColor = baseColor + ((baseColor - blurred) * uFilterAmount);
+            if (uUseLut) {
+                // La misma tabla de 256 niveles que el PNG, después de redondear.
+                ivec2 p = ivec2(gl_FragCoord.xy);
+                p.y = textureSize(uTexture, 0).y - 1 - p.y;
+                vec3 rgb = texelFetch(uTexture, p, 0).rgb;
+                fragColor = vec4(lookup(rgb.r), lookup(rgb.g), lookup(rgb.b), 1.0);
+            } else {
+                fragColor = vec4(applyLevels(texture(uTexture, vTexCoord).rgb), 1.0);
             }
-            fragColor = vec4(applyLevels(finalColor), 1.0);
         }`,
 
-    init(canvasElement) {
+    init(canvasElement, callbacks = {}) {
         this.gl = canvasElement.getContext('webgl2', {
             alpha: false,
             antialias: false,
@@ -74,6 +65,31 @@ export const WebGL2Pipeline = {
             throw new Error("Tu navegador no soporta WebGL2, que es lo que ArqueoStretch usa para mostrar y exportar las imágenes. Prueba con una versión más reciente de Chrome, Firefox, Edge o Safari.");
         }
 
+        this.events?.abort();
+        this.events = new AbortController();
+        const options = { signal: this.events.signal };
+        canvasElement.addEventListener('webglcontextlost', event => {
+            event.preventDefault();
+            this.lost = true;
+            this.invalidateTexture();
+            callbacks.lost?.();
+        }, options);
+        canvasElement.addEventListener('webglcontextrestored', () => {
+            try {
+                this.createResources();
+                this.lost = false;
+                callbacks.restored?.();
+            } catch (error) {
+                this.lost = true;
+                console.error(error);
+                callbacks.failed?.();
+            }
+        }, options);
+        this.createResources();
+        this.lost = false;
+    },
+
+    createResources() {
         const gl = this.gl;
         const vs = this.compileShader(gl.VERTEX_SHADER, this.vertexShaderSource);
         const fs = this.compileShader(gl.FRAGMENT_SHADER, this.fragmentShaderSource);
@@ -99,7 +115,7 @@ export const WebGL2Pipeline = {
         this.maxTextureSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),
             gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS)) || 4096;
 
-        const uniformKeys = ["uResolution", "uFilterMode", "uLevels", "uFilterAmount"];
+        const uniformKeys = ["uLevels", "uLut", "uUseLut"];
         uniformKeys.forEach(key => {
             this.uniforms[key] = gl.getUniformLocation(this.program, key);
         });
@@ -115,7 +131,15 @@ export const WebGL2Pipeline = {
         gl.enableVertexAttribArray(posAttr);
         gl.vertexAttribPointer(posAttr, 2, gl.FLOAT, false, 0, 0);
 
+        this.levelsTexture = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, this.levelsTexture);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, 256, 1);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.activeTexture(gl.TEXTURE0);
         this.texture = gl.createTexture();
+        this.textureWidth = this.textureHeight = 0;
         this.lastTextureSource = null;
     },
 
@@ -136,8 +160,8 @@ export const WebGL2Pipeline = {
         this.lastTextureSource = null;
     },
 
-    render(imageData, filterMode, levels, filterAmount) {
-        if (!this.gl || !imageData || imageData.width === 0 || imageData.height === 0) return;
+    render(imageData, structural, levels) {
+        if (!this.gl || this.lost || this.gl.isContextLost() || !imageData || imageData.width === 0 || imageData.height === 0) return;
         const gl = this.gl;
         gl.viewport(0, 0, imageData.width, imageData.height);
         gl.useProgram(this.program);
@@ -145,22 +169,31 @@ export const WebGL2Pipeline = {
         gl.bindTexture(gl.TEXTURE_2D, this.texture);
 
         if (this.lastTextureSource !== imageData) {
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, imageData.width, imageData.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, imageData.data);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-            // Sin CLAMP_TO_EDGE el modo por defecto es REPEAT, y el desenfoque
-            // de DoG/Unsharp traía píxeles del lado opuesto de la imagen:
-            // aparecía un marco de artefactos alrededor de toda la foto que
-            // se podía confundir con trazos reales.
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            const { width, height, data } = imageData;
+            if (width === this.textureWidth && height === this.textureHeight) {
+                gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, data);
+            } else {
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+                this.textureWidth = width;
+                this.textureHeight = height;
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            }
             this.lastTextureSource = imageData;
         }
 
-        gl.uniform2f(this.uniforms["uResolution"], imageData.width, imageData.height);
-        gl.uniform1i(this.uniforms["uFilterMode"], filterMode);
-        gl.uniform3f(this.uniforms["uLevels"], levels.black / 255.0, levels.gamma, levels.white / 255.0);
-        gl.uniform1f(this.uniforms["uFilterAmount"], filterAmount);
+        gl.uniform3f(this.uniforms.uLevels, levels.black / 255.0, levels.gamma, levels.white / 255.0);
+        gl.uniform1i(this.uniforms.uLut, 1);
+        gl.uniform1i(this.uniforms.uUseLut, structural ? 1 : 0);
+        if (structural) {
+            const lut = buildLevelsLut(levels) || Uint8Array.from({ length: 256 }, (_, i) => i);
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, this.levelsTexture);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RED, gl.UNSIGNED_BYTE, lut);
+            gl.activeTexture(gl.TEXTURE0);
+        }
 
         gl.bindVertexArray(this.vao);
         gl.drawArrays(gl.TRIANGLES, 0, 6);

@@ -1,6 +1,6 @@
 // Las muestras solo sirven para comparar. Nunca alimentan la exportación.
 import { computeConstants, applyConstants, buildLevelsLut } from './stretch.js';
-import { applyStructuralScaled } from './structural-filters.js';
+import { applyStructuralPreview } from './structural-filters.js';
 import { percentToValue } from '../js/intensity-scale.js';
 
 self.onmessage = ({ data }) => {
@@ -14,10 +14,7 @@ self.onmessage = ({ data }) => {
             if (filter === 'original') {
                 out.set(src);
             } else if (filter === 'dog' || filter === 'unsharp_mask') {
-                const dog = filter === 'dog';
-                applyStructuralScaled(src, w, h, 0, h, out, 4, filter,
-                    intensity / (dog ? 5 : 45), lut,
-                    { a: (dog ? 1.2 : 1.8) * scale, b: 4 * scale });
+                applyStructuralPreview(src, w, h, out, filter, intensity, lut, scale);
             } else {
                 const k = data.constants?.filter === filter ? data.constants
                     : computeConstants(src, w, h, filter, intensity, roi);

@@ -35,7 +35,8 @@ export const ShapeExtractor = {
     // que probability; se recalcula cada vez que cambian el umbral o el
     // radio, porque ambos cambian la máscara de entrada de la apertura.
     cleanupEnabled: false,
-    cleaning: false,
+    cleanupRevision: 0,
+    cleaning: null,
     morphRadius: 2,
     cleanedMask: null,
 
@@ -58,8 +59,11 @@ export const ShapeExtractor = {
         this.width = 0;
         this.height = 0;
         this.computing = false;
-        this.cleaning = false;
+        this.cleanupRevision++;
+        this.cleaning = null;
         this.cleanedMask = null;
+        const overlay = el('shapeOverlayCanvas');
+        overlay.width = overlay.height = 0;
         el('calcShapeBtn').disabled = false;
         el('shapeStatus').textContent = "Todavía no se ha calculado ninguna clasificación para esta imagen.";
         el('shapeOverlayToggle').checked = false;
@@ -96,6 +100,7 @@ export const ShapeExtractor = {
     },
 
     handleWorkerMessage(data) {
+        if (data.version !== ProcessingController.imageVersion) return;
         this.computing = false;
         el('calcShapeBtn').disabled = false;
 
@@ -103,9 +108,6 @@ export const ShapeExtractor = {
             UIController.updateStatus("No se pudo clasificar la imagen: " + data.error, "error");
             return;
         }
-        // Resultado de una imagen o resolución ya descartada.
-        if (data.version !== ProcessingController.imageVersion) return;
-
         this.shapeConstants = data.shapeConstants;
         this.probability = data.probability;
         this.width = data.width;
@@ -127,9 +129,9 @@ export const ShapeExtractor = {
         el('shapeOverlayToggle').disabled = false;
         el('shapeOverlayToggle').checked = true;
         el('morphCleanupToggle').disabled = false;
-        this.setOverlayVisible(true);
         this.cleanedMask = null;
         if (this.cleanupEnabled) this.computeCleanedMask();
+        this.setOverlayVisible(true);
         UIController.updateStatus("Listo", "ok");
     },
 
@@ -152,8 +154,11 @@ export const ShapeExtractor = {
         this.cleanupEnabled = checked;
         if (checked && this.probability) {
             this.computeCleanedMask();
-        } else if (this.probability && !el('shapeOverlayCanvas').classList.contains('hidden')) {
-            this.drawOverlay();
+        } else {
+            this.cleanupRevision++;
+            this.cleanedMask = null;
+            el('exportShapeContourBtn').disabled = !this.probability;
+            this.setOverlayVisible(el('shapeOverlayToggle').checked);
         }
     },
 
@@ -163,30 +168,52 @@ export const ShapeExtractor = {
      * volver a clasificar: solo se toca la máscara binaria resultante.
      */
     computeCleanedMask() {
-        if (!this.probability || !ProcessingController.worker || this.cleaning) return;
-        this.cleaning = true;
-        const probCopy = this.probability.slice();
-        ProcessingController.worker.postMessage({
-            type: 'shape_clean',
-            probability: probCopy,
-            width: this.width,
-            height: this.height,
-            threshold: this.threshold,
-            radius: this.morphRadius,
-            version: ProcessingController.imageVersion
-        }, [probCopy.buffer]);
+        if (!this.cleanupEnabled || !this.probability) return;
+        this.cleanupRevision++;
+        this.cleanedMask = null;
+        el('exportShapeContourBtn').disabled = true;
+        el('shapeOverlayCanvas').classList.add('hidden');
+        // Mientras trabaja el procesador basta con recordar la última revisión.
+        // Solo se copia el mapa al enviar la siguiente petición.
+        if (this.cleaning === null) this.sendCleanup();
+    },
+
+    sendCleanup() {
+        this.cleaning = this.cleanupRevision;
+        try {
+            const probability = this.probability.slice();
+            ProcessingController.worker.postMessage({
+                type: 'shape_clean', request: this.cleaning, probability,
+                width: this.width, height: this.height,
+                threshold: this.threshold, radius: this.morphRadius,
+                version: ProcessingController.imageVersion
+            }, [probability.buffer]);
+        } catch {
+            this.cleanupFailed();
+        }
+    },
+
+    cleanupFailed() {
+        this.cleaning = null;
+        UIController.updateStatus("No se pudo limpiar la máscara.", "error");
     },
 
     handleCleanupMessage(data) {
-        this.cleaning = false;
-        if (data.error || data.version !== ProcessingController.imageVersion) return;
+        if (data.version !== ProcessingController.imageVersion ||
+            this.cleaning === null || data.request !== this.cleaning) return;
+        this.cleaning = null;
+        if (!this.cleanupEnabled || !this.probability) return;
+        if (data.request !== this.cleanupRevision) return this.sendCleanup();
+        if (data.error || data.width !== this.width || data.height !== this.height ||
+            data.mask?.length !== this.width * this.height) return this.cleanupFailed();
         this.cleanedMask = data.mask;
-        if (this.cleanupEnabled && !el('shapeOverlayCanvas').classList.contains('hidden')) this.drawOverlay();
+        el('exportShapeContourBtn').disabled = false;
+        this.setOverlayVisible(el('shapeOverlayToggle').checked);
     },
 
     setOverlayVisible(visible) {
         const canvas = el('shapeOverlayCanvas');
-        if (visible && this.probability) {
+        if (visible && this.probability && (!this.cleanupEnabled || this.cleanedMask)) {
             this.drawOverlay();
             canvas.classList.remove('hidden');
         } else {
@@ -204,8 +231,8 @@ export const ShapeExtractor = {
     drawOverlay() {
         const canvas = el('shapeOverlayCanvas');
         if (!this.probability || !this.width || !this.height) return;
-        canvas.width = this.width;
-        canvas.height = this.height;
+        if (canvas.width !== this.width) canvas.width = this.width;
+        if (canvas.height !== this.height) canvas.height = this.height;
         const ctx = canvas.getContext('2d');
         const imgData = ctx.createImageData(this.width, this.height);
         const out = imgData.data;
@@ -262,6 +289,7 @@ export const ShapeExtractor = {
     async exportSilhouette() {
         if (!this.shapeConstants || !UIController.sourceBlob) return;
         try {
+            const name = this.suffixedFileName('png', 'silueta');
             UIController.updateStatus("Exportando la silueta recortada", "busy", { toast: true });
             const blob = await ProcessingController.exportFullResolution({
                 blob: UIController.sourceBlob,
@@ -272,7 +300,7 @@ export const ShapeExtractor = {
                 morphRadius: this.morphRadius,
                 previewWidth: this.width
             });
-            ExportManager.downloadBlob(blob, this.suffixedFileName('png', 'silueta'));
+            ExportManager.downloadBlob(blob, name);
             UIController.updateStatus("Exportado", "ok", { toast: true });
         } catch (err) {
             UIController.updateStatus("No se pudo exportar la silueta: " + (err.message || err), "error");
@@ -289,12 +317,12 @@ export const ShapeExtractor = {
      */
     exportContour() {
         if (!this.probability || !this.width || !this.height) return;
+        if (this.cleanupEnabled && !this.cleanedMask) return;
         try {
             // Con la limpieza activada, el contorno traza la máscara ya
             // recortada y limpia (0/255) en vez del mapa continuo: así el
             // SVG no lleva las mismas motas que la apertura ya quitó de la
-            // silueta. Sin máscara limpia disponible, se traza el mapa
-            // continuo de siempre.
+            // silueta. El mapa continuo solo se usa sin limpieza.
             const useCleaned = this.cleanupEnabled && this.cleanedMask;
             const svg = useCleaned
                 ? this.traceContourSvg(this.cleanedMask, 127.5)

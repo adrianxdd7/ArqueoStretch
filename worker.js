@@ -40,14 +40,10 @@ import {
     applyShapeSilhouette, AMBIGUITY_BAND
 } from './worker/shape-classifier.js';
 import { morphologicalOpen } from './worker/morphology.js';
-import { applyStructuralScaled } from './worker/structural-filters.js';
+import { applyStructuralPreview, applyStructuralScaled, structuralScales, structuralMargin, stripHeight } from './worker/structural-filters.js';
 import { PngWriter } from './worker/png-writer.js';
 
 const WORKER_VERSION = "0.6";
-
-// Píxeles por banda en la exportación. Una banda de 4 Mpx ocupa unos 16 MB
-// en RGBA, que cabe holgadamente en cualquier dispositivo.
-const STRIP_TARGET_PIXELS = 4000000;
 
 const KNOWN_FILTERS = [
     'yds', 'ybr', 'ybk', 'yre',
@@ -99,17 +95,23 @@ function handleProcess(data) {
             throw new Error("Los datos de la imagen están incompletos.");
         }
 
-        const constants = data.constants ?? computeConstants(imgData.data, w, h, filter, targetStd, roi);
+        // La entrada es una copia transferida. Tanto el realce puntual como
+        // el estructural pueden sobrescribirla sin duplicar la imagen.
+        const dstUint8 = imgData.data;
+        let constants = null;
+        if (filter === 'dog' || filter === 'unsharp_mask') {
+            applyStructuralPreview(dstUint8, w, h, dstUint8, filter, targetStd, null);
+        } else {
+            constants = data.constants ?? computeConstants(dstUint8, w, h, filter, targetStd, roi);
+            applyConstants(dstUint8, dstUint8, numPixels, constants, 4, null);
+        }
 
-        const dstUint8 = new Uint8ClampedArray(numPixels * 4);
-        applyConstants(imgData.data, dstUint8, numPixels, constants, 4, null);
-
-        self.postMessage({ dstUint8, constants, version }, [dstUint8.buffer]);
+        self.postMessage({ dstUint8, constants, filter, version }, [dstUint8.buffer]);
 
     } catch (err) {
         self.postMessage({
             error: (err && err.message) ? err.message : String(err),
-            version
+            version, filter: data.filter
         });
     }
 }
@@ -179,15 +181,16 @@ function handleShapeClean(data) {
 
         const n = width * height;
         const t = Math.round((isFinite(threshold) ? threshold : 0.5) * 255);
-        const mask = new Uint8Array(n);
+        // El mapa recibido es una copia transferida, exclusiva de esta petición.
+        const mask = probability;
         for (let i = 0; i < n; i++) mask[i] = (probability[i] >= t) ? 255 : 0;
 
-        const cleaned = morphologicalOpen(mask, width, height, Math.max(0, Math.round(radius) || 0));
+        const cleaned = morphologicalOpen(mask, width, height, Math.max(0, Math.round(radius) || 0), mask);
 
-        self.postMessage({ type: 'shape_clean', mask: cleaned, width, height, version }, [cleaned.buffer]);
+        self.postMessage({ type: 'shape_clean', request: data.request, mask: cleaned, width, height, version }, [cleaned.buffer]);
     } catch (err) {
         self.postMessage({
-            type: 'shape_clean',
+            type: 'shape_clean', request: data.request,
             error: (err && err.message) ? err.message : String(err),
             version
         });
@@ -202,8 +205,7 @@ function handleShapeClean(data) {
  * de la imagen, solo del de la banda.
  */
 async function handleExport(job) {
-    const { jobId, blob, constants, kind, amount, levels, previewWidth } = job;
-    const mode = job.mode || 'processed';
+    const { jobId, blob } = job;
 
     const report = (stage, progress) => {
         self.postMessage({ type: 'export-progress', jobId, stage, progress });
@@ -218,6 +220,21 @@ async function handleExport(job) {
         throw new Error("No se pudo volver a abrir la imagen original para exportarla.");
     }
 
+    let result;
+    try {
+        result = await exportBitmap(job, bitmap, report);
+    } finally {
+        bitmap.close();
+    }
+    const { png, width, height } = result;
+    report('comprimiendo', 1);
+    const out = await png.finish();
+    self.postMessage({ type: 'export', jobId, blob: out, width, height });
+}
+
+async function exportBitmap(job, bitmap, report) {
+    const { constants, kind, amount, levels, previewWidth } = job;
+    const mode = job.mode || 'processed';
     const W = bitmap.width, H = bitmap.height;
     if (!W || !H) throw new Error("La imagen original no tiene dimensiones utilizables.");
 
@@ -232,10 +249,9 @@ async function handleExport(job) {
     // previsualización. Si no se escalan, el efecto sale mucho más fino que
     // el que el usuario aprobó en pantalla.
     const resScale = (isStructural && previewWidth > 0) ? (W / previewWidth) : 1;
-    const margin = isStructural ? Math.ceil(2 * 4.0 * resScale) + 2 : 0;
+    const margin = isStructural ? structuralMargin(resScale) : 0;
 
-    let stripRows = Math.max(1, Math.floor(STRIP_TARGET_PIXELS / W));
-    if (stripRows > H) stripRows = H;
+    const stripRows = Math.min(H, stripHeight(W));
 
     const canvas = new OffscreenCanvas(W, Math.min(H, stripRows + margin * 2));
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -247,7 +263,7 @@ async function handleExport(job) {
     const outW = (mode === 'combined') ? W * 2 : W;
     const png = new PngWriter(outW, H);
     const rgbRow = new Uint8Array(outW * 3);
-    const stripOut = new Uint8Array(W * stripRows * 3);
+    const stripOut = mode === 'original' ? null : new Uint8Array(W * stripRows * 3);
 
     for (let y0 = 0; y0 < H; y0 += stripRows) {
         const rows = Math.min(stripRows, H - y0);
@@ -256,7 +272,7 @@ async function handleExport(job) {
         const readY1 = Math.min(H, y0 + rows + margin);
         const readRows = readY1 - readY0;
 
-        canvas.height = readRows;
+        if (canvas.height !== readRows) canvas.height = readRows;
         ctx.clearRect(0, 0, W, readRows);
         ctx.drawImage(bitmap, 0, readY0, W, readRows, 0, 0, W, readRows);
         const src = ctx.getImageData(0, 0, W, readRows).data;
@@ -265,10 +281,7 @@ async function handleExport(job) {
 
         if (mode !== 'original') {
             if (isStructural) {
-                const scaled = {
-                    a: (kind === 'dog' ? 1.2 : 1.8) * resScale,
-                    b: 4.0 * resScale
-                };
+                const scaled = structuralScales(kind, resScale);
                 applyStructuralScaled(src, W, readRows, skip, rows, stripOut, 3,
                                       kind, amount, levelsLut, scaled);
             } else {
@@ -301,13 +314,9 @@ async function handleExport(job) {
         report('procesando', (y0 + rows) / H);
     }
 
-    bitmap.close();
     canvas.width = canvas.height = 0;
 
-    report('comprimiendo', 1);
-    const out = await png.finish();
-
-    self.postMessage({ type: 'export', jobId, blob: out, width: outW, height: H });
+    return { png, width: outW, height: H };
 }
 
 /**
@@ -333,14 +342,13 @@ async function handleShapeExport(job, bitmap, W, H, report) {
 }
 
 async function handleShapeExportPlain(job, bitmap, W, H, report) {
-    const { jobId, kind, shapeConstants, shapeThreshold } = job;
+    const { kind, shapeConstants, shapeThreshold } = job;
     if (!shapeConstants) throw new Error("Todavía no se ha calculado la clasificación pintura/soporte.");
 
     const isSilhouette = (kind === 'shape_silhouette');
     const channels = isSilhouette ? 4 : 3;
 
-    let stripRows = Math.max(1, Math.floor(STRIP_TARGET_PIXELS / W));
-    if (stripRows > H) stripRows = H;
+    const stripRows = Math.min(H, stripHeight(W));
 
     const canvas = new OffscreenCanvas(W, Math.min(H, stripRows));
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -354,7 +362,7 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
     for (let y0 = 0; y0 < H; y0 += stripRows) {
         const rows = Math.min(stripRows, H - y0);
 
-        canvas.height = rows;
+        if (canvas.height !== rows) canvas.height = rows;
         ctx.clearRect(0, 0, W, rows);
         ctx.drawImage(bitmap, 0, y0, W, rows, 0, 0, W, rows);
         const src = ctx.getImageData(0, 0, W, rows).data;
@@ -373,13 +381,9 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
         report('procesando', (y0 + rows) / H);
     }
 
-    bitmap.close();
     canvas.width = canvas.height = 0;
 
-    report('comprimiendo', 1);
-    const out = await png.finish();
-
-    self.postMessage({ type: 'export', jobId, blob: out, width: W, height: H });
+    return { png, width: W, height: H };
 }
 
 /**
@@ -401,14 +405,13 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
  * pipeline.
  */
 async function handleShapeExportCleaned(job, bitmap, W, H, report) {
-    const { jobId, shapeConstants, shapeThreshold, morphRadius, previewWidth } = job;
+    const { shapeConstants, shapeThreshold, morphRadius, previewWidth } = job;
     if (!shapeConstants) throw new Error("Todavía no se ha calculado la clasificación pintura/soporte.");
 
     const resScale = (previewWidth > 0) ? (W / previewWidth) : 1;
     const radius = Math.max(0, Math.round((morphRadius || 0) * resScale));
 
-    let stripRows = Math.max(1, Math.floor(STRIP_TARGET_PIXELS / W));
-    if (stripRows > H) stripRows = H;
+    const stripRows = Math.min(H, stripHeight(W));
 
     const canvas = new OffscreenCanvas(W, Math.min(H, stripRows));
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -421,7 +424,7 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
     const mask = new Uint8Array(W * H);
     for (let y0 = 0; y0 < H; y0 += stripRows) {
         const rows = Math.min(stripRows, H - y0);
-        canvas.height = rows;
+        if (canvas.height !== rows) canvas.height = rows;
         ctx.clearRect(0, 0, W, rows);
         ctx.drawImage(bitmap, 0, y0, W, rows, 0, 0, W, rows);
         const src = ctx.getImageData(0, 0, W, rows).data;
@@ -437,7 +440,7 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
         report('analizando', (y0 + rows) / H * 0.4);
     }
 
-    const cleaned = morphologicalOpen(mask, W, H, radius);
+    const cleaned = morphologicalOpen(mask, W, H, radius, mask);
 
     // --- Pasada 2: volver a decodificar y escribir el PNG con la máscara limpia ---
     const png = new PngWriter(W, H, true);
@@ -445,7 +448,7 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
 
     for (let y0 = 0; y0 < H; y0 += stripRows) {
         const rows = Math.min(stripRows, H - y0);
-        canvas.height = rows;
+        if (canvas.height !== rows) canvas.height = rows;
         ctx.clearRect(0, 0, W, rows);
         ctx.drawImage(bitmap, 0, y0, W, rows, 0, 0, W, rows);
         const src = ctx.getImageData(0, 0, W, rows).data;
@@ -462,11 +465,7 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
         report('procesando', 0.4 + (y0 + rows) / H * 0.6);
     }
 
-    bitmap.close();
     canvas.width = canvas.height = 0;
 
-    report('comprimiendo', 1);
-    const out = await png.finish();
-
-    self.postMessage({ type: 'export', jobId, blob: out, width: W, height: H });
+    return { png, width: W, height: H };
 }

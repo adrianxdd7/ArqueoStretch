@@ -1,6 +1,6 @@
 # Arquitectura y mapa técnico
 
-Estado documentado sobre main v0.16.1 (19-12-2026). [README.md](README.md) contiene la explicación matemática y las convenciones de diseño completas; este mapa sirve para orientar cambios. Contrastar siempre con el código actual.
+Mapa técnico de 0.16.3 en revisión. [README.md](README.md) contiene la explicación matemática y las convenciones de diseño.
 
 ## Flujo de datos
 
@@ -10,6 +10,13 @@ Estado documentado sobre main v0.16.1 (19-12-2026). [README.md](README.md) conti
 4. `worker/stretch.js` calcula estadísticas y constantes (PCA, percentiles) con los espacios de `worker/color-space.js` y álgebra `worker/linalg.js`. La exportación reutiliza constantes de tratamiento cuando corresponde. Los filtros de estructura (`worker/structural-filters.js`) requieren vecindad y márgenes de banda.
 5. `js/export-manager.js` coordina PNG/JPEG/JSON; `worker/png-writer.js` escribe PNG por bandas sin depender del techo de canvas; JPEG sí usa canvas. `js/analysis-parameters.js` valida constantes y reescala ROI del JSON. No recalcular estadísticas silenciosamente durante una restauración.
 6. Extracción de forma: `js/training-marker.js`, `js/shape-extractor.js`, `worker/shape-classifier.js`, `worker/morphology.js`: muestras sobre original, estimación gaussiana pintura/soporte, umbral/limpieza y exportación. No equivale a segmentación objetiva del pigmento.
+
+### Invariantes de la versión 0.16.3
+
+- La cola de previsualización procesa color y estructura. La copia RGBA transferida al worker puede reutilizarse como destino. La fuente del controlador permanece intacta. Las respuestas obsoletas se descartan antes de habilitar la exportación.
+- En estructura, `applyStructuralPreview` y la exportación comparten `applyStructuralScaled`. La vista completa replica el origen local de cada banda de 4 000 000 de píxeles objetivo y su margen, incluso cuando procesa la imagen de una sola vez. Cambiar ese origen afecta a la interpolación fraccionaria. El visor aplica la tabla de niveles RGB8 en WebGL2 y la exportación y las miniaturas la aplican en CPU.
+- Al perder WebGL2 se suspende el dibujo. La restauración recrea el programa, los uniformes, el VAO y las texturas. Se recupera la vista desde los datos de CPU, incluida la vista temporal del original.
+- La limpieza del calco identifica cada solicitud por versión de imagen y revisión de máscara. Solo se envía la revisión pendiente más reciente. No se sustituye una máscara pendiente por el mapa continuo al exportar SVG.
 
 ## Localización por tarea
 

@@ -40,6 +40,7 @@ export const ProcessingController = {
         this.worker.onerror = () => {
             this.busy = false;
             this.pending = null;
+            ShapeExtractor.cleaning = null;
             this.exportJobs.forEach(job => job.reject(new Error("el procesador de imagen falló")));
             this.exportJobs.clear();
             UIController.updateStatus("El procesador de imagen ha fallado. Recarga la página si vuelve a ocurrir.", "error");
@@ -51,16 +52,7 @@ export const ProcessingController = {
         if (!originalData || !this.worker) return;
 
         UIController.currentConstants = null;
-        // Los filtros de GPU no pasan por el worker.
-        if (filterValue === 'dog' || filterValue === 'unsharp_mask') {
-            this.pending = null;
-            UIController.currentProcessedData = originalData;
-            WebGL2Pipeline.invalidateTexture();
-            UIController.requestWebGLRender();
-            UIController.updateStatus("Listo", "ok");
-            return;
-        }
-
+        UIController.processedFilter = null;
         // Coalescencia: si ya hay un cálculo en marcha, se guarda solo la
         // petición más reciente en vez de encolarlas todas. Mover el slider
         // generaba decenas de recálculos completos por segundo.
@@ -72,16 +64,17 @@ export const ProcessingController = {
         this.busy = true;
         UIController.updateStatus("Calculando", "busy");
 
-        const bufferCopy = new Uint8ClampedArray(originalData.data.length);
-        bufferCopy.set(originalData.data);
-
-        this.worker.postMessage({
-            imgData: { width: originalData.width, height: originalData.height, data: bufferCopy },
-            filter: filterValue,
-            targetStd, constants,
-            version: this.imageVersion,
-            roi: roi || null
-        }, [bufferCopy.buffer]);
+        try {
+            const data = originalData.data.slice();
+            this.worker.postMessage({
+                imgData: { width: originalData.width, height: originalData.height, data },
+                filter: filterValue, targetStd, constants,
+                version: this.imageVersion, roi: roi || null
+            }, [data.buffer]);
+        } catch {
+            this.busy = false;
+            UIController.updateStatus("No se pudo preparar la vista previa.", "error");
+        }
     },
 
     /**
@@ -94,7 +87,12 @@ export const ProcessingController = {
             if (!this.worker) { reject(new Error("el procesador de imagen no está disponible")); return; }
             const jobId = this.nextJobId++;
             this.exportJobs.set(jobId, { resolve, reject });
-            this.worker.postMessage({ type: 'export', jobId, ...job });
+            try {
+                this.worker.postMessage({ type: 'export', jobId, ...job });
+            } catch (error) {
+                this.exportJobs.delete(jobId);
+                reject(error);
+            }
         });
     },
 
@@ -146,11 +144,12 @@ export const ProcessingController = {
             this.dispatch(job.originalData, job.filterValue, job.targetStd, job.roi, job.constants);
         };
 
-        // Un resultado atrasado no debe sobrescribir un JSON recién abierto
-        // ni el cambio a un filtro estructural mientras el worker estaba ocupado.
-        const active = UIController.getActiveFilter();
-        if (this.pending || UIController.intensityTimer || active === 'dog' ||
-            active === 'unsharp_mask' || e.data.version !== this.imageVersion) { runPending(); return; }
+        // Todos los filtros comparten la cola, también al cambiar de familia.
+        if (this.pending || UIController.intensityTimer ||
+            e.data.version !== this.imageVersion || e.data.filter !== UIController.getActiveFilter()) {
+            runPending();
+            return;
+        }
 
         if (e.data.error) {
             UIController.updateStatus("No se pudo procesar la imagen: " + e.data.error, "error");
@@ -163,6 +162,7 @@ export const ProcessingController = {
         const w = UIController.currentOriginalData.width;
         const h = UIController.currentOriginalData.height;
 
+        UIController.processedFilter = e.data.filter;
         UIController.currentProcessedData = new ImageData(e.data.dstUint8, w, h);
         // Las constantes derivadas (medias, matriz y límites del estiramiento)
         // se guardan para reutilizarlas tal cual en la exportación a

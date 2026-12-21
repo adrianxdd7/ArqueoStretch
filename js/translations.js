@@ -1,6 +1,10 @@
 // Cada fila usa el texto fuente en español y las traducciones en el orden de languages.
 export const languages = ['en', 'gl', 'pt', 'ca', 'fr', 'it', 'de'];
 export const messages = {
+    "No se pudo preparar la vista previa.": ["Could not prepare the preview.","Non se puido preparar a vista previa.","Não foi possível preparar a pré-visualização.","No s’ha pogut preparar la vista prèvia.","Impossible de préparer l’aperçu.","Impossibile preparare l’anteprima.","Die Vorschau konnte nicht vorbereitet werden."],
+    "No se pudo limpiar la máscara.": ["Mask cleanup failed.","Non se puido limpar a máscara.","Não foi possível limpar a máscara.","No s’ha pogut netejar la màscara.","Le nettoyage du masque a échoué.","Pulizia della maschera non riuscita.","Die Maske konnte nicht bereinigt werden."],
+    "Se ha perdido el contexto gráfico.": ["Graphics context lost.","Perdeuse o contexto gráfico.","Perdeu-se o contexto gráfico.","S’ha perdut el context gràfic.","Contexte graphique perdu.","Contesto grafico perso.","Grafikkontext verloren."],
+    "No se pudo recuperar el visor. Recarga la página.": ["Could not restore the viewer. Reload the page.","Non se puido recuperar o visor. Recarga a páxina.","Não foi possível recuperar o visualizador. Recarregue a página.","No s’ha pogut recuperar el visor. Torna a carregar la pàgina.","Impossible de restaurer la vue. Rechargez la page.","Impossibile ripristinare il visualizzatore. Ricarica la pagina.","Ansicht konnte nicht wiederhergestellt werden. Seite neu laden."],
     "Minimapa": ["Navigator","Minimapa","Minimapa","Minimapa","Navigateur","Minimappa","Navigator"],
     "Arrastra el marco para moverte por la foto": ["Drag the frame to pan","Arrastra o marco para moverte pola foto","Arrasta a moldura para percorrer a foto","Arrossega el marc per moure’t per la foto","Faites glisser le cadre pour parcourir la photo","Trascina il riquadro per spostarti nella foto","Rahmen ziehen, um den Bildausschnitt zu verschieben"],
     "Revelando RAW…": ["Developing RAW…","Revelando RAW…","A revelar RAW…","Revelant RAW…","Développement RAW…","Sviluppo RAW…","RAW wird entwickelt…"],

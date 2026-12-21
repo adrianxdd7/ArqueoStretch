@@ -94,9 +94,7 @@ export const ExportManager = {
             return;
         }
 
-        const filter = UIController.getActiveFilter();
-        if (UIController.intensityTimer || (filter !== 'dog' && filter !== 'unsharp_mask' &&
-            UIController.currentConstants?.filter !== filter)) {
+        if (UIController.processingPending()) {
             UIController.updateStatus("Espera a que termine el cálculo antes de exportar.", "warn");
             return;
         }
@@ -114,7 +112,7 @@ export const ExportManager = {
             UIController.updateStatus("No se pudo completar la exportación: " + (err.message || err), "error");
         } finally {
             this.exporting = false;
-            el('saveBtn').disabled = false;
+            UIController.syncExportButton();
         }
     },
 
@@ -142,6 +140,7 @@ export const ExportManager = {
 
         UIController.updateStatus(`Exportando a ${src.width} × ${src.height} px`, "busy", { toast: true });
 
+        const name = this.getFileName('png');
         const blob = await ProcessingController.exportFullResolution({
             blob: UIController.sourceBlob,
             constants: UIController.currentConstants,
@@ -152,7 +151,7 @@ export const ExportManager = {
             mode: mode
         });
 
-        this.downloadBlob(blob, this.getFileName('png'));
+        this.downloadBlob(blob, name);
     },
 
     // --- JPEG: sigue atado al canvas ---
@@ -171,20 +170,25 @@ export const ExportManager = {
         // Se reutiliza el camino del worker para obtener los píxeles ya
         // procesados a resolución completa, y solo se usa el canvas para
         // recodificar a JPEG.
+        const name = this.getFileName('jpg');
         const pngBlob = await this.exportPngBlob(mode);
         const bitmap = await createImageBitmap(pngBlob);
 
         const canvas = document.createElement('canvas');
-        canvas.width = bitmap.width;
-        canvas.height = bitmap.height;
-        canvas.getContext('2d').drawImage(bitmap, 0, 0);
-        bitmap.close();
-
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.98));
-        canvas.width = canvas.height = 0;
-
-        if (!blob) throw new Error("el navegador no pudo generar el JPEG");
-        this.downloadBlob(blob, this.getFileName('jpg'));
+        try {
+            try {
+                canvas.width = bitmap.width;
+                canvas.height = bitmap.height;
+                canvas.getContext('2d').drawImage(bitmap, 0, 0);
+            } finally {
+                bitmap.close();
+            }
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.98));
+            if (!blob) throw new Error("el navegador no pudo generar el JPEG");
+            this.downloadBlob(blob, name);
+        } finally {
+            canvas.width = canvas.height = 0;
+        }
     },
 
     async exportPngBlob(mode) {

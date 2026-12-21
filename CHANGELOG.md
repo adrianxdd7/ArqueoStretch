@@ -2,6 +2,14 @@
 
 Este registro comienza con la base pública 0.16.1; no reconstruye artificialmente las versiones anteriores. Consultar el historial Git para ellas. Describir en cada nueva release cambios relevantes, limitaciones y migraciones, no una lista de cada modificación de código.
 
+## 0.16.3 — en revisión
+
+- Calco. Al mover el umbral o el radio, se oculta la máscara anterior y se espera a la última apertura antes de habilitar el contorno SVG. La silueta PNG se calcula sobre la fuente completa con los valores que tenía al iniciar la descarga.
+- DoG y enfoque. Se ha tomado como referencia la exportación de 0.16.2. El visor puede verse distinto al de versiones anteriores, sobre todo en bordes de color. El enfoque usa la diferencia de luminancia y ambos filtros redondean a RGB8 antes de aplicar los niveles. Se mantiene la aritmética de las bandas de exportación.
+- WebGL2. Al recuperar el contexto se reconstruyen los recursos y se vuelve a dibujar el fotograma disponible, sin cambiar la selección ni recalcular las constantes.
+- Memoria. Se reutilizan las copias transferidas al worker, filas de desenfoque, espacio de limpieza y texturas. Se liberan los bitmap incluso ante errores. Se mantienen los límites de resolución.
+- Compatibilidad. Los JSON y códigos ASW1 anteriores no requieren migración. El clasificador, la apertura, los espacios de color y los parámetros de exportación se conservan. Se añaden regresiones y se guarda la suite junto a los módulos de cada versión en la caché local.
+
 ## 0.16.2 — 2026-12-19
 
 Corrección de reproducibilidad al cambiar la resolución de vista previa o activar `1:1` tras importar parámetros JSON.
