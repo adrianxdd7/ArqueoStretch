@@ -40,6 +40,7 @@ import { translate } from './js/language.js';
 import { languages, messages } from './js/translations.js';
 import { gridColumns } from './js/layout.js';
 import { crc32 } from './worker/png-writer.js';
+import { TiffWriter, TIFF_SIZE_ERROR } from './worker/tiff-writer.js';
 
 const results = [];
 
@@ -379,10 +380,11 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         const doc = iframe.contentDocument;
         const $ = id => doc.getElementById(id);
 
-        let lastJsonBlob = null;
+        let lastJsonBlob = null, lastTiff = null;
         const origCreateObjectURL = win.URL.createObjectURL.bind(win.URL);
         win.URL.createObjectURL = (blob) => {
             if (blob && blob.type === 'application/json') lastJsonBlob = blob;
+            if (blob && blob.type === 'image/tiff') lastTiff = blob;
             return origCreateObjectURL(blob);
         };
         win.HTMLAnchorElement.prototype.click = () => {};
@@ -477,6 +479,14 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         const lowExpectedRoi = scaleRegion(origRoi, { previewWidth: W, previewHeight: H }, { width: lowW, height: lowH });
         const afterImport = await exportParams();
         assertIdentityConstants(afterImport, 'tras importar JSON');
+        await asyncTest('JSON de 0.17: procedencia, método y compatibilidad de las constantes', async () => {
+            const r = afterImport.reproducibility;
+            assert(r.algorithmVersion === 1 && r.schemaVersion === 1 && r.method === 'pca');
+            assert(r.constantsSource === 'imported' && r.input.decoder === 'browser' && r.output === null);
+            assert(!afterImport.geolocation && !JSON.stringify(afterImport).includes('panel_a'));
+            const restored = readAnalysis(afterImport, {width: W, height: H}, {width: lowW, height: lowH});
+            assert(restored.constants.M[2][2] === 1 && restored.roi.w === lowExpectedRoi.w);
+        });
         assert(JSON.stringify(afterImport.processing.regionOfInterest) === JSON.stringify(lowExpectedRoi), 'ROI inicial tras importar');
         assertOverlayMatchesRoi(lowExpectedRoi, 'tras importar JSON');
 
@@ -549,6 +559,7 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
             $('readout').dataset.kind === 'ok',
         'carga de segunda fotografía');
         const afterNewPhoto = await exportParams();
+        assert(afterNewPhoto.reproducibility.constantsSource === 'computed');
         assert(!afterNewPhoto.processing.regionOfInterest, 'otra foto debe descartar el ROI previo');
         assert(afterNewPhoto.derivedConstants.means.some(v => Math.abs(v) > 1), 'otra foto debe recalcular constantes');
 
@@ -566,8 +577,30 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
             const params = await exportParams();
             assert(params.processing.algorithm === 'dog' && !params.derivedConstants, 'Resultado de color atrasado');
             assert(params.processing.intensityPercent === 65 && params.processing.levels.gamma === 137);
+            const r = params.reproducibility;
+            assert(r.method === 'luminance-dog' && r.amount === percentToValue(65, 'dog') / 5);
+            assert(r.sampleStepsPx[0] === 1.2 * (W / lowW) && r.sampleStepsPx[1] === 4 * (W / lowW));
             const shown = pixels($('canvasView'));
             assert(shown.every((v, i) => i % 4 === 3 ? v === 255 : v === shown[i - i % 4]), 'DoG no es gris');
+        });
+        await asyncTest('TIFF y JSON conservan la selección al iniciar la descarga', async () => {
+            lastJsonBlob = null;
+            $('exportImgCheck').checked = true;
+            $('exportJsonCheck').checked = true;
+            $('formatSelect').value = 'image/tiff';
+            $('exportFormatSelect').value = 'combined';
+            $('saveBtn').click();
+            $('formatSelect').value = 'image/jpeg';
+            $('exportFormatSelect').value = 'original';
+            await waitFor(() => lastTiff && lastJsonBlob, 'TIFF y JSON');
+            const { output } = JSON.parse(await lastJsonBlob.text()).reproducibility;
+            assert(output.mimeType === lastTiff.type && output.mode === 'combined');
+            assert(output.width === 2 * W && output.height === H && !output.quality);
+            const { bitmap, input } = await ImageLoader.processUploadedFile(new File([lastTiff], 'prueba.tif'));
+            try {
+                assert(input.bitsPerSample === 8 && input.decoder === 'TIFF');
+                assert(bitmap.width === output.width && bitmap.height === output.height);
+            } finally { bitmap.close(); }
         });
     } finally {
         iframe.remove();
@@ -796,6 +829,50 @@ for (const raw of [false, true]) {
     });
 }
 
+test('TIFF: dimensiones, filas incompletas y límite de 32 bits sin reservar el archivo', () => {
+    function rejects(fn, error) {
+        try { fn(); } catch (e) { return !error || e.message === error; }
+        return false;
+    }
+    assert(rejects(() => new TiffWriter(0, 1)));
+    assert(rejects(() => new TiffWriter(65535, 32768), TIFF_SIZE_ERROR));
+    const writer = new TiffWriter(1, 1);
+    assert(rejects(() => writer.writeRow(new Uint8Array(4))));
+    assert(rejects(() => writer.finish()));
+    writer.writeRow(new Uint8Array([0, 50, 255]));
+    assert(rejects(() => writer.writeRow(new Uint8Array(3))));
+    assert(writer.finish().type === 'image/tiff' && rejects(() => writer.finish()));
+});
+
+for (const [mode, kind, w, h] of [
+    ['original', 'yds', 13, 11],
+    ['processed', 'unsharp_mask', 23, 31],
+    ['combined', 'lab', 701, 601]
+]) {
+    await workerTest('TIFF y PNG píxel a píxel al reabrir · ' + mode, async worker => {
+        const data = chart(w, h);
+        data.data[3] = 0;
+        data.data[7] = 100;
+        const canvas = new OffscreenCanvas(w, h);
+        canvas.getContext('2d').putImageData(data, 0, 0);
+        const { constants } = await send(worker, { imgData: data, filter: kind, targetStd: 30 });
+        const job = { type: 'export', kind, mode, amount: 0.8, levels, constants,
+            blob: await canvas.convertToBlob(), previewWidth: w };
+        const png = await send(worker, job);
+        const tif = await send(worker, { ...job, mimeType: 'image/tiff' });
+        assert(tif.blob.type === 'image/tiff' && png.blob.type === 'image/png');
+        assert(tif.width === (mode === 'combined' ? 2 * w : w) && tif.height === h);
+        const { bitmap } = await ImageLoader.processUploadedFile(new File([tif.blob], 'rgb.tif'));
+        const reference = await createImageBitmap(png.blob);
+        try {
+            assert(bitmap.width === tif.width && bitmap.height === h);
+            const decoded = pixels(bitmap);
+            assert(decoded.every((v,i) => i % 4 !== 3 || v === 255), 'Alfa');
+            identical(decoded, pixels(reference), mode);
+        } finally { reference.close(); bitmap.close(); }
+    });
+}
+
 if (crossOriginIsolated && 'serviceWorker' in navigator) {
     await asyncTest('PWA: aplicación, workers y LibRaw presentes en la caché activa', async () => {
         const active = await Promise.race([
@@ -809,7 +886,7 @@ if (crossOriginIsolated && 'serviceWorker' in navigator) {
         const cache = await caches.open(key);
         for (const path of ['index.html', 'tests.html', 'app.js', 'worker.js?isolated=1',
             'worker/proofs.js?isolated=1', 'worker/structural-filters.js', 'worker/morphology.js',
-            'js/webgl-pipeline.js', 'js/shape-extractor.js', 'worker/photo-import.js',
+            'js/webgl-pipeline.js', 'js/shape-extractor.js', 'worker/photo-import.js', 'worker/tiff-writer.js',
             'vendor/raw/libraw.js', 'vendor/raw/libraw.wasm']) {
             assert((await cache.match('./' + path))?.ok, 'Falta en caché: ' + path);
         }

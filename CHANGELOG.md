@@ -2,7 +2,13 @@
 
 Este registro comienza con la base pública 0.16.1; no reconstruye artificialmente las versiones anteriores. Consultar el historial Git para ellas. Describir en cada nueva release cambios relevantes, limitaciones y migraciones, no una lista de cada modificación de código.
 
-## 0.16.3 — en revisión
+## 0.17.0 — en revisión
+
+- Exportación fotográfica TIFF clásico sin compresión en original, procesada y comparativa. Guarda RGB8 opaco a resolución completa, con los mismos valores que PNG. Disponible también sin conexión y en los ocho idiomas.
+- El JSON añade información sobre método, versión de cálculo, entrada, constantes o pasos de muestreo y salida. Se mantienen los campos previos y la lectura de JSON y ASW1. No se incluye huella de la foto.
+- Se conservan las fórmulas, los límites de importación y el calco. No se recuperan los 16 bits ni los metadatos del fichero de cámara. Los TIFF grandes requieren más espacio que los PNG comprimidos.
+
+## 0.16.3 — 2026-12-21
 
 - Calco. Al mover el umbral o el radio, se oculta la máscara anterior y se espera a la última apertura antes de habilitar el contorno SVG. La silueta PNG se calcula sobre la fuente completa con los valores que tenía al iniciar la descarga.
 - DoG y enfoque. Se ha tomado como referencia la exportación de 0.16.2. El visor puede verse distinto al de versiones anteriores, sobre todo en bordes de color. El enfoque usa la diferencia de luminancia y ambos filtros redondean a RGB8 antes de aplicar los niveles. Se mantiene la aritmética de las bandas de exportación.

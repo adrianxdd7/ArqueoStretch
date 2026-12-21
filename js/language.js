@@ -10,7 +10,7 @@ export function translate(key, lang) {
     return key
         .replace(/^(\d+) zonas?$/, (_, n) => n === '1' ? word('1 zona') : word('0 zonas').replace('0', n))
         .replace(/^(\d+ × \d+), completa$/, (_, size) => size + ', ' + word('completa'))
-        .replace(/^Imagen (\d+)$/, (_, n) => word('Imagen (.png o .jpg)').split(' (')[0] + ' ' + n)
+        .replace(/^Imagen (\d+)$/, (_, n) => word('Imagen (.png, .jpg o .tif)').split(' (')[0] + ' ' + n)
         .replace(/^Exportando a (.+)$/, (_, size) => word('Exportando a') + ' ' + size)
         .replace(/^Vista a (.+?) para ir rápido\. Al exportar en PNG se usan los (.+?) Mpx completos\.$/,
             (_, size, mp) => word('Vista previa') + ' ' + size + ' · PNG ' + mp + ' MP')

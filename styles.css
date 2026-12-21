@@ -690,6 +690,11 @@ label:has(.visually-hidden-input:focus-visible) {
     gap: var(--s2);
 }
 
+/* Dejar sitio para el contenido y el formato completos en ambos paneles. */
+#advancedExportSelectors {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 /* Los iconos heredan el color del texto; el grosor de trazo es constante */
 .icon {
     width: 15px;

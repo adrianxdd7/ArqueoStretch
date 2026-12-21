@@ -56,10 +56,12 @@ export const ImageLoader = {
         if (!file || file.size === 0) throw new Error("El archivo está vacío.");
         const format = await detect(file);
         let source = file, label = '';
+        const input = { decoder: format || 'browser' };
         if (format) {
             progress?.(format === 'RAW' ? 'Revelando RAW…' : 'Abriendo TIFF…');
             const result = await convert(file, format, signal);
             source = result.source;
+            if (format === 'TIFF') input.bitsPerSample = result.bits;
             label = format === 'RAW' ? 'RAW → RGB 8 bit' : 'TIFF ' + result.bits + ' bit → RGB 8 bit';
         }
         const telemetry = { size: (file.size / 1048576).toFixed(2) + ' MB' + (label ? ' · ' + label : '') };
@@ -70,6 +72,6 @@ export const ImageLoader = {
             try { bitmap = await createImageBitmap(source); }
             catch { throw new Error("No se pudo abrir la imagen. ¿Es un formato que el navegador reconozca?"); }
         }
-        return { bitmap, telemetry, source, label };
+        return { bitmap, telemetry, source, label, input };
     }
 };

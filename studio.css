@@ -397,7 +397,6 @@ body:not([data-view=edit]) #studio #pixelView, .camera-on #studio #reference { d
     .docked #studio #sheet #proCardProcessing { gap:7px; }
     .docked #studio #sheet .sheet-content { padding:7px; }
     .docked #studio #sheet #adjustments { gap:9px; }
-    #studio #sheet #advancedExportSelectors { grid-template-columns:1fr; }
     #studio #adjustments .panel .btn-group { grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); }
     .docked #studio .sheet-head { padding:6px 12px; }
     #studio #tools { flex-wrap:wrap; }

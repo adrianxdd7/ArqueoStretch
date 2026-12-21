@@ -3,21 +3,19 @@
 //
 // Exportación
 //
-// Dos caminos distintos:
-//
-//  - PNG: lo escribe el worker byte a byte, recorriendo el archivo original
-//    por bandas. No pasa por ningún <canvas>, que es lo que impone el techo
-//    de tamaño en los navegadores. Sin canvas no hay límite de área.
-//
-//  - JPEG: no hay forma razonable de escribirlo a mano (transformada del
-//    coseno, cuantización, Huffman), así que sigue usando el canvas y
-//    hereda su límite. Cuando la imagen no cabe, se dice claramente.
-// =========================================================================
+// PNG y TIFF comparten las mismas filas RGB en el worker. JPEG se
+// recodifica a partir del PNG y queda sujeto al límite del canvas.
 import { el } from './dom.js';
 import { UIController } from './ui-controller.js';
 import { ProcessingController } from './processing-controller.js';
 import { RoiSelector } from './roi-selector.js';
 import { GPSManager } from './gps-manager.js';
+import { structuralScales } from '../worker/structural-filters.js';
+import { TIFF_SIZE_ERROR } from '../worker/tiff-writer.js';
+
+const JPEG_QUALITY = 0.98;
+// Revisión de las fórmulas de exportación, independiente de APP_VERSION.
+const ALGORITHM_VERSION = 1;
 
 export const ExportManager = {
     exporting: false,
@@ -102,64 +100,40 @@ export const ExportManager = {
         el('saveBtn').disabled = true;
 
         try {
-            // Congelar los parámetros antes de esperar a la compresión del PNG.
-            const parameters = exportJson ? this.buildParameters() : null;
+            // Congelar opciones y parámetros antes de esperar al worker.
+            const output = exportImg ? this.outputSettings() : null;
+            const parameters = exportJson ? this.buildParameters(output) : null;
             const name = this.getFileName('json');
-            if (exportImg) await this.exportImage();
+            if (output) await this.exportImage(output);
             if (parameters) this.downloadBlob(parameters, name);
             UIController.updateStatus("Exportado", "ok", { toast: true });
         } catch (err) {
-            UIController.updateStatus("No se pudo completar la exportación: " + (err.message || err), "error");
+            UIController.updateStatus(err.message === TIFF_SIZE_ERROR ? err.message :
+                "No se pudo completar la exportación: " + (err.message || err), "error");
         } finally {
             this.exporting = false;
             UIController.syncExportButton();
         }
     },
 
-    async exportImage() {
+    outputSettings() {
         const mode = el('exportFormatSelect').value;
         const mimeType = el('formatSelect').value;
-
-        if (mimeType === 'image/jpeg') return this.exportJpeg(mode);
-        return this.exportPng(mode);
+        const { width, height } = UIController.sourceSize;
+        const output = { mode, mimeType, width: mode === 'combined' ? 2 * width : width, height };
+        if (mimeType === 'image/jpeg') output.quality = JPEG_QUALITY;
+        return output;
     },
 
-    // --- PNG a resolución completa, sin canvas y sin techo de tamaño ---
-    async exportPng(mode) {
-        const filter = UIController.getActiveFilter();
-        const params = UIController.getRenderParams();
-        const src = UIController.sourceSize;
-        const estructural = (filter === 'dog' || filter === 'unsharp_mask');
-
-        // Los filtros de color necesitan las constantes que calcula el
-        // worker; los estructurales no. Si aún no han llegado, es que el
-        // procesado no ha terminado.
-        if (!estructural && !UIController.currentConstants) {
-            throw new Error("el análisis todavía no ha terminado, espera un momento y vuelve a intentarlo");
-        }
-
-        UIController.updateStatus(`Exportando a ${src.width} × ${src.height} px`, "busy", { toast: true });
-
-        const name = this.getFileName('png');
-        const blob = await ProcessingController.exportFullResolution({
-            blob: UIController.sourceBlob,
-            constants: UIController.currentConstants,
-            kind: filter,
-            amount: params.filterAmount,
-            levels: params.levels,
-            previewWidth: UIController.currentOriginalData.width,
-            mode: mode
-        });
-
+    async exportImage({ mode, mimeType, width, height }) {
+        if (mimeType === 'image/jpeg') return this.exportJpeg(mode, width, height);
+        UIController.updateStatus(`Exportando a ${width} × ${height} px`, "busy", { toast: true });
+        const name = this.getFileName(mimeType === 'image/tiff' ? 'tif' : 'png');
+        const blob = await this.renderBlob(mode, mimeType);
         this.downloadBlob(blob, name);
     },
 
-    // --- JPEG: sigue atado al canvas ---
-    async exportJpeg(mode) {
-        const W = UIController.sourceSize.width;
-        const H = UIController.sourceSize.height;
-        const outW = (mode === 'combined') ? W * 2 : W;
-
+    async exportJpeg(mode, outW, H) {
         if (!this.canvasCanHandle(outW, H)) {
             throw new Error(
                 `este navegador no puede generar un JPEG de ${outW} × ${H} px. ` +
@@ -171,7 +145,7 @@ export const ExportManager = {
         // procesados a resolución completa, y solo se usa el canvas para
         // recodificar a JPEG.
         const name = this.getFileName('jpg');
-        const pngBlob = await this.exportPngBlob(mode);
+        const pngBlob = await this.renderBlob(mode);
         const bitmap = await createImageBitmap(pngBlob);
 
         const canvas = document.createElement('canvas');
@@ -183,7 +157,7 @@ export const ExportManager = {
             } finally {
                 bitmap.close();
             }
-            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.98));
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
             if (!blob) throw new Error("el navegador no pudo generar el JPEG");
             this.downloadBlob(blob, name);
         } finally {
@@ -191,27 +165,51 @@ export const ExportManager = {
         }
     },
 
-    async exportPngBlob(mode) {
+    async renderBlob(mode, mimeType = 'image/png') {
         const filter = UIController.getActiveFilter();
         const params = UIController.getRenderParams();
+        if (!params.structural && !UIController.currentConstants) {
+            throw new Error("el análisis todavía no ha terminado, espera un momento y vuelve a intentarlo");
+        }
         return ProcessingController.exportFullResolution({
+            mimeType,
             blob: UIController.sourceBlob,
             constants: UIController.currentConstants,
             kind: filter,
             amount: params.filterAmount,
             levels: params.levels,
             previewWidth: UIController.currentOriginalData.width,
-            mode: mode
+            mode
         });
     },
 
-    buildParameters() {
+    buildParameters(output = null) {
         const config = UIController.getActiveConfig();
         const k = UIController.currentConstants;
+        const params = UIController.getRenderParams();
+        const method = params.structural ? 'luminance-' + config.filter :
+            config.filter === 'crgb' ? 'fixed-matrix' : 'pca';
+        const record = {
+            schemaVersion: 1,
+            algorithmVersion: ALGORITHM_VERSION,
+            method,
+            input: UIController.sourceInfo,
+            workingSpace: 'RGB8',
+            output
+        };
+        if (params.structural) {
+            const ratio = UIController.sourceSize.width / UIController.currentOriginalData.width;
+            const { a, b } = structuralScales(config.filter, ratio);
+            record.amount = params.filterAmount;
+            record.sampleStepsPx = config.filter === 'dog' ? [a, b] : [a];
+        } else if (k && k.filter === config.filter) {
+            record.constantsSource = UIController.restoredConstants ? 'imported' : 'computed';
+        }
 
         const metadata = {
             software: "ArqueoStretch",
             version: APP_VERSION,
+            reproducibility: record,
             processing: {
                 algorithm: config.filter,
                 intensityPercent: config.percent,
@@ -236,7 +234,9 @@ export const ExportManager = {
                 sourceHeight: UIController.sourceSize.height,
                 previewWidth: UIController.currentOriginalData ? UIController.currentOriginalData.width : null,
                 previewHeight: UIController.currentOriginalData ? UIController.currentOriginalData.height : null,
-                note: "Las constantes se estiman sobre la previsualización y se aplican a la resolución completa."
+                note: params.structural
+                    ? "Los pasos del filtro se escalan según la anchura de la previsualización."
+                    : "Las constantes calculadas o importadas se aplican a la resolución completa."
             };
         }
 
