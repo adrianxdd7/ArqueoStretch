@@ -60,6 +60,7 @@ const ASSETS = [
     './worker/morphology.js',
     './worker/structural-filters.js',
     './worker/png-writer.js',
+    './worker/tiff-writer.js',
     './manifest.json',
     './favicon.svg',
     './favicon.ico',

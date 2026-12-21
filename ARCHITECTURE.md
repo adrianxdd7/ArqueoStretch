@@ -1,6 +1,6 @@
 # Arquitectura y mapa técnico
 
-Mapa técnico de 0.16.3 en revisión. [README.md](README.md) contiene la explicación matemática y las convenciones de diseño.
+Mapa técnico de 0.17.0 en revisión. [README.md](README.md) contiene la explicación matemática y las convenciones de diseño.
 
 ## Flujo de datos
 
@@ -8,10 +8,17 @@ Mapa técnico de 0.16.3 en revisión. [README.md](README.md) contiene la explica
 2. `js/image-loader.js` carga la foto y deriva RAW/TIFF a `worker/photo-import.js`; TIFF usa `worker/tiff.js` y RAW usa LibRaw compilado a WASM, servido desde dist/vendor/raw. El resultado especial es una copia de trabajo PNG a resolución completa sin metadatos de cámara, RGB 8 bits. El fichero de origen sigue siendo necesario para conservación científica.
 3. El controlador coordina presets, resolución, ROI, niveles y vistas. `js/processing-controller.js` comunica con `worker.js` (worker modular); `js/webgl-pipeline.js` dibuja la previsualización.
 4. `worker/stretch.js` calcula estadísticas y constantes (PCA, percentiles) con los espacios de `worker/color-space.js` y álgebra `worker/linalg.js`. La exportación reutiliza constantes de tratamiento cuando corresponde. Los filtros de estructura (`worker/structural-filters.js`) requieren vecindad y márgenes de banda.
-5. `js/export-manager.js` coordina PNG/JPEG/JSON; `worker/png-writer.js` escribe PNG por bandas sin depender del techo de canvas; JPEG sí usa canvas. `js/analysis-parameters.js` valida constantes y reescala ROI del JSON. No recalcular estadísticas silenciosamente durante una restauración.
+5. `js/export-manager.js` fija las opciones y serializa los parámetros antes de esperar al worker. `worker.js` envía las mismas filas RGB a `worker/png-writer.js` o `worker/tiff-writer.js`. JPEG usa un canvas para recodificar el PNG. `js/analysis-parameters.js` valida constantes y reescala la ROI del JSON.
 6. Extracción de forma: `js/training-marker.js`, `js/shape-extractor.js`, `worker/shape-classifier.js`, `worker/morphology.js`: muestras sobre original, estimación gaussiana pintura/soporte, umbral/limpieza y exportación. No equivale a segmentación objetiva del pigmento.
 
-### Invariantes de la versión 0.16.3
+### Exportación en 0.17
+
+- El TIFF usa un directorio little-endian, orientación 1, muestras RGB contiguas y resolución relativa 1:1 sin unidad. Las bandas completas tienen un número par de filas para alinear los offsets incluso con ancho impar. El escritor sella cada banda en un Blob antes de reutilizar el búfer. La salida completa y la imagen decodificada siguen consumiendo recursos.
+- `reproducibility.schemaVersion` identifica el esquema aditivo. `algorithmVersion: 1` identifica las fórmulas de exportación de referencia de 0.16.2. Revisar este número si cambian los cálculos. La versión de la aplicación sigue en `version`. La revisión describe cómo se aplica el tratamiento, sin atribuir una versión de origen a una matriz importada.
+- `input.decoder` distingue navegador, cámara, TIFF y RAW. `input.bitsPerSample` solo se informa para TIFF. No se conserva otra copia de la fuente para crear este registro. `sampleStepsPx` reutiliza `structuralScales` con el cociente de anchuras y solo incluye el segundo paso para DoG.
+- Los campos nuevos son descriptivos. El importador sigue leyendo `processing`, `derivedConstants` e `image`. Los ajustes ASW1 y el escalado de ROI mantienen su significado.
+
+### Invariantes desde 0.16.3
 
 - La cola de previsualización procesa color y estructura. La copia RGBA transferida al worker puede reutilizarse como destino. La fuente del controlador permanece intacta. Las respuestas obsoletas se descartan antes de habilitar la exportación.
 - En estructura, `applyStructuralPreview` y la exportación comparten `applyStructuralScaled`. La vista completa replica el origen local de cada banda de 4 000 000 de píxeles objetivo y su margen, incluso cuando procesa la imagen de una sola vez. Cambiar ese origen afecta a la interpolación fraccionaria. El visor aplica la tabla de niveles RGB8 en WebGL2 y la exportación y las miniaturas la aplican en CPU.

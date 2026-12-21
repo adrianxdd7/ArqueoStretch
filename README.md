@@ -65,7 +65,7 @@ del teclado. Desaparece al encajar la foto y queda fuera de las exportaciones.
   CR3, NEF, ARW, RAF y otros depende del modelo y la compresión.
 - El motor trabaja en RGB de **8 bits por canal**. Antes de calcular el realce,
   se crea en memoria una copia PNG de trabajo a resolución completa, sin
-  metadatos de cámara. Se mantiene la exportación PNG/JPEG. La importación
+  metadatos de cámara. Se puede exportar en PNG, TIFF o JPEG. La importación
   admite hasta 100 Mpx y está sujeta a la memoria disponible en el dispositivo.
   Los módulos se sirven desde la propia web y se guardan para uso sin conexión.
 
@@ -143,7 +143,7 @@ píxel de la fotografía en un píxel físico de pantalla. Vuelve a pulsar para
 encuadrar. El porcentaje de zoom habitual toma como referencia la foto
 encajada en el visor. **Vista previa** indica la resolución de trabajo.
 
-**Al exportar en PNG se usa el archivo original entero**, a resolución completa.
+**Al exportar en PNG o TIFF se usa la imagen de trabajo entera**, a resolución completa.
 El procesamiento por bandas reduce la memoria de trabajo. El tamaño máximo
 depende del dispositivo, del navegador y de la memoria disponible.
 
@@ -158,13 +158,18 @@ En el panel **Vista previa** puedes elegir la resolución de trabajo:
 | Original | Hasta 64 Mpx | Hasta 32 Mpx si el navegador indica menos de 8 GB de RAM. Hasta 12 Mpx en dispositivos táctiles. La GPU puede limitar las dimensiones |
 
 La aplicación elige un valor razonable la primera vez según tu dispositivo, y
-recuerda el que pongas tú. **No afecta a la calidad de lo que exportas**, solo a
-la nitidez al ampliar mucho y a la fluidez de los controles.
+recuerda el que pongas tú. La resolución de trabajo no recorta la salida.
+Sí puede cambiar la estimación de las constantes y la escala de los filtros
+estructurales. Anótala si quieres repetir el análisis.
 
 ## Exportación y reproducibilidad
 
-- **PNG**: resolución completa, sin pérdidas. Es la
-  opción correcta para documentación.
+- **PNG** es la opción por defecto, sin pérdidas y con compresión.
+- **TIFF** (`.tif`) guarda los mismos valores RGB de 8 bits por canal que el PNG
+  de la foto, por bandas y sin compresión. Ocupa unos 3 MB por megapíxel
+  (6 MB en comparativa) más la cabecera. Para 24 Mpx son unos 72 o 144 MB.
+  El límite del TIFF clásico está por debajo de 4 GiB. La memoria disponible
+  puede agotarse antes. La aplicación no reduce la resolución para que quepa.
 - **JPEG**: más ligero, pero con pérdidas y con un tope de tamaño impuesto por
   el navegador. Si la imagen no cabe, la aplicación te avisa.
 - **Comparativa lado a lado**: original y procesada en un solo archivo.
@@ -172,8 +177,33 @@ la nitidez al ampliar mucho y a la fluidez de los controles.
   **las constantes exactas que se aplicaron** (medias, matriz 3×3 y límites del
   estiramiento) en los filtros de color. Conserva también la foto original.
 
+**Imagen original** exporta la foto decodificada en su orientación de uso,
+antes del realce y los niveles. En RAW es el revelado RGB8 con LibRaw y en
+TIFF de 16 bits es la conversión a 8 bits de la primera página. Guarda por
+separado el fichero de cámara si necesitas conservar sus muestras o metadatos.
+La salida fotográfica es opaca. El TIFF no copia EXIF, GPS, perfil ICC ni
+escala física. Las aplicaciones pueden interpretar el color de forma distinta.
+La silueta de calco sigue teniendo su propio PNG con transparencia.
+
+Desde 0.17, el apartado `reproducibility` del JSON indica la revisión del
+algoritmo, método, vía de entrada y formato de trabajo. En color distingue
+constantes calculadas e importadas. En DoG y enfoque registra la ganancia y
+los pasos de muestreo en píxeles de la fuente. Para repetirlos selecciona
+la misma anchura de vista previa (`image.previewWidth`). Abrir el JSON no
+fuerza un cambio de resolución. El campo `output` describe la imagen que
+se solicitó junto al JSON, o vale `null` si solo guardaste los parámetros.
+La opción «Imagen original» conserva la receta en el JSON sin aplicarla a la foto.
+
+Para documentar una intervención, guarda el realce y los parámetros con el
+mismo nombre. Comprueba ambas descargas si el navegador pide permiso para
+guardar varios archivos. Conserva la fuente aparte y revisa sus metadatos
+antes de compartirla. El JSON omite el nombre del archivo. Solo incluye las
+coordenadas si activas la opción de GPS.
+
 Para recuperar el realce, abre primero la misma fotografía y después el JSON.
-La aplicación comprueba las dimensiones, pero dos fotos distintas pueden medir
+Para reabrir un TIFF rigen los límites del importador, incluso en comparativas
+(100 Mpx y hasta 65 535 píxeles por eje).
+La aplicación comprueba las dimensiones del análisis, pero dos fotos distintas pueden medir
 lo mismo. Reutiliza las constantes guardadas y adapta la zona de cálculo al
 tamaño de la vista previa. Si el archivo carece de constantes, vuelve a
 calcularlas. Cambiar la intensidad, el filtro o la selección inicia un cálculo
@@ -254,7 +284,7 @@ La web es estática. El despliegue copia el módulo de revelado RAW y sus avisos
 | `js/ui-controller.js` | Controlador principal: presets, modos, eventos, pipeline de carga de imagen |
 | `js/processing-controller.js` | Coordinación con `worker.js` (mensajes, cola, exportación) |
 | `js/analysis-parameters.js` | Validación de constantes del JSON y ajuste de la selección a la vista previa |
-| `js/export-manager.js` | Exportación de PNG/JPEG/JSON |
+| `js/export-manager.js` | Exportación de PNG/TIFF/JPEG y parámetros JSON |
 | `js/shape-extractor.js` | Interfaz de extracción de forma: mapa de calor, umbral, contorno SVG |
 | `js/webgl-pipeline.js` | Shaders WebGL2 de la previsualización en vivo |
 | `js/roi-selector.js`, `js/training-marker.js`, `js/zoom-controller.js` | Gestos sobre el visor: zona de cálculo, zonas de entrenamiento, zoom/paneo |
@@ -268,6 +298,7 @@ La web es estática. El despliegue copia el módulo de revelado RAW y sus avisos
 | `worker/morphology.js` | Apertura morfológica para limpiar la máscara de forma |
 | `worker/structural-filters.js` | Diferencia de gaussianas y máscara de enfoque |
 | `worker/png-writer.js` | CRC32, chunks PNG, filtro Paeth y `PngWriter` |
+| `worker/tiff-writer.js` | Directorio TIFF clásico y bandas RGB8 sin compresión |
 | `sw.js` | Service worker: funcionamiento sin conexión |
 | `manifest.json` | Datos para instalarla como aplicación |
 | `favicon.svg`, `icon-*.png` | Iconos |

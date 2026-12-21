@@ -14,9 +14,19 @@ Si `py` no existe, usa `python server.py` (en Unix, `python3 server.py`). Abrir 
 
 La suite en tests.html incluye matemáticas, traducciones y layout, CRC/PNG, clasificación, interacción con workers, JSON/ROI, miniaturas y ejemplos generados TIFF 16 bits rotado y DNG Bayer sin miniatura. No sustituye a imágenes reales ni a pruebas de interfaz.
 
+## Regresión de 0.17.0
+
+Se esperan **42 pruebas** con aislamiento, LibRaw y service worker. Verificar que se ejecuta el DNG. Repetir tras la instalación, con la red desactivada, recargando `tests.html`. La prueba de caché por sí sola no comprueba el revelado sin conexión.
+
+1. Exportar original, procesada y comparativa en TIFF y PNG con idénticos ajustes. Abrir en un lector independiente y comparar los bytes RGB decodificados, con tolerancia cero. La comparativa mide el doble de ancho y mantiene el alto. Probar una sola banda, varias bandas y última banda parcial.
+2. Comprobar datos TIFF con el directorio sin transformar. Verificar tres muestras RGB de 8 bits, orientación 1, sin canal alfa ni coordenadas. Probar una entrada RGBA y un JPEG con rotación EXIF. Reabrir en ArqueoStretch. Las restricciones del importador se aplican también a las comparativas.
+3. En una imagen grande, comprobar dimensiones del fichero y filas junto a cada unión. La prueba del límite de 4 GiB verifica la aritmética sin reservar esa cantidad de memoria. No garantiza que el dispositivo pueda crear cualquier fichero inferior al límite.
+4. Guardar JSON con y sin imagen. Verificar que no contiene nombre de origen ni GPS por defecto, que la salida coincide con las opciones al pulsar Exportar y que el paso de muestreo refleja la resolución elegida. Reabrir el JSON en 0.16.3 con la misma foto y previsualización, comparar el PNG anterior con el TIFF nuevo.
+5. Probar ambos diseños, escritorio y ancho móvil. Comprobar los ocho idiomas y conservar JPEG al 98 %, PNG como predeterminado y calco independiente.
+
 ## Regresión de 0.16.3
 
-En un despliegue aislado con LibRaw y service worker se esperan **36 pruebas**. Comprobar de forma explícita el DNG y la presencia de LibRaw en caché. Sin aislamiento se omiten esas dos comprobaciones. Si la página de pruebas procede de una instalación anterior, abrir primero la aplicación y recargar tras la actualización del service worker. Si la consola indica una importación ausente, comprobar la versión servida antes de interpretar el resultado.
+La base 0.16.3 tenía **36 pruebas** en un despliegue aislado con LibRaw y service worker. Comprobar de forma explícita el DNG y la presencia de LibRaw en caché. Sin aislamiento se omiten esas dos comprobaciones. Si la página de pruebas procede de una instalación anterior, abrir primero la aplicación y recargar tras la actualización del service worker. Si la consola indica una importación ausente, comprobar la versión servida antes de interpretar el resultado.
 
 - Referencia de 0.16.2 en `229a8b5`. Carta determinista de 13 × 11 píxeles RGB8, sin ROI. Los diez realces de color usan `targetStd = 30`. Para DoG y enfoque se usan intensidad del 65 %, negro 13, gamma 1,37 y blanco 230. Los CRC32 se calculan sobre RGBA sin comprimir. Además se compara cada byte del visor y la miniatura con el PNG decodificado a igual resolución. La tolerancia es cero en estas pruebas.
 - El caso de rampa de 19 × 1450 conserva el origen de la segunda banda de una foto de 3840 píxeles de ancho. Sin ese origen la interpolación de DoG puede alterar un nivel de gris. Comprobar también la exportación completa con diagonales y cruces de bandas.
@@ -31,7 +41,7 @@ En un despliegue aislado con LibRaw y service worker se esperan **36 pruebas**. 
 | Importación | JPG/PNG, TIFF sintético y DNG sintético. Cargar archivo inválido y grande: mensaje controlado, sin interfaz bloqueada. Probar fotografías reales autorizadas si se dispone |
 | Visor | Escritorio y móvil (también Safari real si se puede), ambos diseños, original/encajar 1:1, zoom, desplazamiento, minimapa, lupa/división, panel ajustable, miniaturas y comparación |
 | Realce | Filtros de color y estructura, intensidad, niveles, ROI y quitar ROI; cambio rápido no muestra resultados obsoletos; revisar original y exportado |
-| Exportación | PNG a dimensiones completas, JPEG con límites explícitos, original/realce/ambos, parámetros; abrir archivos en un lector independiente y revisar que minimapa/controles no salgan en exportación |
+| Exportación | PNG y TIFF a dimensiones completas, JPEG con límites explícitos, original/realce/ambos, parámetros. Abrir archivos en un lector independiente y revisar que minimapa y controles no salgan en exportación |
 | Reproducibilidad | JSON actual y antiguo, ASW1; misma imagen/constantes produce tratamiento equivalente; ROI se reescala, dimensiones inválidas se rechazan |
 | Calco | Muestras de pigmento y soporte, mapa, no clasificados, umbral, limpieza, transparencia y SVG; no mezclar con selección de realce |
 | Idioma/accesibilidad | Cambiar idiomas sin perder fotografía, etiquetas traducidas, teclado/foco/contraste, layout con etiquetas largas |

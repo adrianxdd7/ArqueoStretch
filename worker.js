@@ -41,6 +41,7 @@ import {
 } from './worker/shape-classifier.js';
 import { morphologicalOpen } from './worker/morphology.js';
 import { applyStructuralPreview, applyStructuralScaled, structuralScales, structuralMargin, stripHeight } from './worker/structural-filters.js';
+import { TiffWriter } from './worker/tiff-writer.js';
 import { PngWriter } from './worker/png-writer.js';
 
 const WORKER_VERSION = "0.6";
@@ -201,8 +202,7 @@ function handleShapeClean(data) {
  * EXPORTACIÓN A RESOLUCIÓN COMPLETA
  *
  * Decodifica el archivo original, lo recorre por bandas horizontales y va
- * escribiendo el PNG fila a fila. La memoria en uso no depende del tamaño
- * de la imagen, solo del de la banda.
+ * escribiendo el PNG o TIFF fila a fila, sin un lienzo del tamaño de salida.
  */
 async function handleExport(job) {
     const { jobId, blob } = job;
@@ -226,9 +226,9 @@ async function handleExport(job) {
     } finally {
         bitmap.close();
     }
-    const { png, width, height } = result;
-    report('comprimiendo', 1);
-    const out = await png.finish();
+    const { writer, width, height } = result;
+    if (writer instanceof PngWriter) report('comprimiendo', 1);
+    const out = await writer.finish();
     self.postMessage({ type: 'export', jobId, blob: out, width, height });
 }
 
@@ -261,7 +261,7 @@ async function exportBitmap(job, bitmap, report) {
     // lienzo del doble de ancho, que es justo lo que reventaba el límite
     // del navegador con fotos grandes.
     const outW = (mode === 'combined') ? W * 2 : W;
-    const png = new PngWriter(outW, H);
+    const writer = job.mimeType === 'image/tiff' ? new TiffWriter(outW, H) : new PngWriter(outW, H);
     const rgbRow = new Uint8Array(outW * 3);
     const stripOut = mode === 'original' ? null : new Uint8Array(W * stripRows * 3);
 
@@ -308,7 +308,7 @@ async function exportBitmap(job, bitmap, report) {
                     rgbRow.set(stripOut.subarray(r * W * 3, (r + 1) * W * 3), base);
                 }
             }
-            await png.writeRow(rgbRow);
+            await writer.writeRow(rgbRow);
         }
 
         report('procesando', (y0 + rows) / H);
@@ -316,7 +316,7 @@ async function exportBitmap(job, bitmap, report) {
 
     canvas.width = canvas.height = 0;
 
-    return { png, width: outW, height: H };
+    return { writer, width: outW, height: H };
 }
 
 /**
@@ -383,7 +383,7 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
 
     canvas.width = canvas.height = 0;
 
-    return { png, width: W, height: H };
+    return { writer: png, width: W, height: H };
 }
 
 /**
@@ -467,5 +467,5 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
 
     canvas.width = canvas.height = 0;
 
-    return { png, width: W, height: H };
+    return { writer: png, width: W, height: H };
 }

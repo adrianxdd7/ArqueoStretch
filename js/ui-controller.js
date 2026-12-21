@@ -34,6 +34,7 @@ export const UIController = {
     offscreenCanvas: null,
     sourceSize: null,
     sourceBlob: null,
+    sourceInfo: null,
     currentConstants: null,
     restoredConstants: null,
     restoredRoi: null,
@@ -607,13 +608,13 @@ export const UIController = {
             const request = pendingImport = new AbortController();
             this.updateStatus("Abriendo", "busy");
             try {
-                const { bitmap, telemetry, source, label } = await ImageLoader.processUploadedFile(
+                const { bitmap, telemetry, source, label, input } = await ImageLoader.processUploadedFile(
                     file, request.signal, msg => {
                         if (!request.signal.aborted) Toast.show(msg, 'info', 0);
                     });
                 if (request.signal.aborted) { bitmap.close(); return; }
                 el('telSize').textContent = telemetry.size;
-                this.loadBitmapIntoPipeline(bitmap, source);
+                this.loadBitmapIntoPipeline(bitmap, source, input);
                 if (label) Toast.show(label, 'ok', 4500);
             } catch (err) {
                 if (!request.signal.aborted) this.updateStatus(err.message, "error");
@@ -716,7 +717,7 @@ export const UIController = {
             el('telSize').textContent = snapBlob
                 ? `${(snapBlob.size / (1024 * 1024)).toFixed(2)} MB`
                 : '—';
-            this.loadBitmapIntoPipeline(bitmap, snapBlob);
+            this.loadBitmapIntoPipeline(bitmap, snapBlob, { decoder: 'camera' });
         });
 
         // --- Sliders ---
@@ -865,9 +866,10 @@ export const UIController = {
 
     /* ---------------- Pipeline ---------------- */
 
-    loadBitmapIntoPipeline(bitmap, sourceBlob) {
+    loadBitmapIntoPipeline(bitmap, sourceBlob, input = this.sourceInfo) {
         try {
             this.loadPreview(bitmap, sourceBlob);
+            this.sourceInfo = input;
         } finally {
             bitmap.close();
         }

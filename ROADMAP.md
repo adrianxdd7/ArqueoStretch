@@ -16,9 +16,9 @@ Herramienta libre para arqueología de campo y gabinete, independiente de DStret
 
 ## 0.16.x — estabilizar primero (P0)
 
-Avance del 20-12-2026. La 0.16.2 publicada conserva las constantes importadas y la selección al cambiar de resolución. En la PR #6 de 0.16.3 se prueban la vigencia del calco, DoG, enfoque, las diez salidas de color, ASW1 y la recuperación WebGL2. La suite de revisión pasó con DNG sintético y comprobación de caché en Vercel. Quedan pendientes la aceptación, el revelado RAW sin conexión, dispositivos físicos y fotografías reales autorizadas. Ver [TESTING.md](TESTING.md) para repetir las comparaciones.
+Avance del 21-12-2026. La 0.16.2 conserva las constantes importadas y la selección al cambiar de resolución. La 0.16.3 se integró en main mediante la PR #6. Sus 36 pruebas cubren la vigencia del calco, DoG, enfoque, las diez salidas de color, ASW1 y la recuperación WebGL2. Ver [TESTING.md](TESTING.md) para repetir las comparaciones.
 
-- [ ] Ejecutar suite completa, build con RAW y prueba offline; anotar entorno y resultados.
+- [x] Ejecutar suite completa, build con RAW y prueba offline. En Chromium 141 con aislamiento local, la base 0.16.3 pasó 36/36. La candidata 0.17.0 pasó 42/42 con red y 42/42 sin conexión, incluido el DNG sintético.
 - [ ] Crear conjunto de pruebas pequeñas, con licencia y sin localizaciones sensibles. Mantener los TIFF/DNG sintéticos y añadir TIFF RGB 8/16 bits, endian, compresiones admitidas, orientación, alfa y casos inválidos.
 - [ ] Cuando se disponga de fotografías RAW reales autorizadas, validar DNG/NEF/ARW/CR2/CR3 según disponibilidad; registrar cámara, compresión y resultado real, sin prometer cobertura total.
 - [ ] Revisar importación/exportación, pérdida de precisión o metadatos, mensajes de fallo y memoria con imágenes grandes; validar calidad de escritorio, móvil, comparación, minimapa y actualización PWA.
@@ -29,11 +29,13 @@ Salida: suite sin fallos conocidos, limitaciones publicadas, casos no probados i
 
 ## 0.17 — exportación y reproducibilidad (P1)
 
-- [ ] Diseñar exportación TIFF sin pérdidas (inicialmente salida real de 8 bits/canal) y valorar WebP opcional; conservar PNG/JPEG y no degradar dimensiones.
-- [ ] Verificar archivos en lectores independientes, orientación, color, alfa, tamaños y límites de memoria.
-- [ ] Mejorar exportación de parámetros con versión de aplicación/algoritmo, dimensiones, método y huella local de la imagen si es viable y compatible; conservar lectura de JSON/ASW1 existentes.
-- [ ] Estudiar paquete de documentación con original consentido, realce y parámetros; privacidad por defecto y GPS opcional.
-- [ ] Documentar exactamente qué significa «original» tras revelar RAW y qué metadatos/profundidad se conservan.
+- [x] Exportar TIFF RGB8 por bandas, manteniendo PNG/JPEG y las dimensiones. Se aplaza WebP. La vía de canvas volvería a imponer un límite de tamaño y habría que validar el codificador y la compresión en cada navegador.
+- [x] Comprobar TIFF con Pillow e ImageMagick, incluida entrada RGBA y orientación EXIF. [TESTING.md](TESTING.md) describe la comparación de canales y las comprobaciones del límite de archivo.
+- [ ] Medir memoria con fotografías grandes en dispositivos físicos y comprobar los límites prácticos en Firefox y Safari.
+- [x] Incluir versión de aplicación y algoritmo, dimensiones, método y datos de exportación en el JSON sin cambiar la interpretación de JSON/ASW1 anteriores.
+- [ ] Reservar la huella de imagen para una versión posterior. La comprobación de dimensiones no garantiza que se trate de la misma fotografía.
+- [x] Estudiar el paquete de documentación. Se mantienen imagen y parámetros como archivos separados. Un futuro ZIP requeriría consentimiento específico para adjuntar la fuente, advertir de EXIF y ubicaciones, y limitar copias en memoria. Tras revelar RAW, la copia de trabajo no reemplaza al negativo.
+- [x] Documentar «original», orientación, metadatos y profundidad en [README.md](README.md).
 
 Salida: formatos comprobados y reimportación reproducible, sin alterar los resultados anteriores salvo cambio aprobado.
 
