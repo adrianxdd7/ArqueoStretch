@@ -6,7 +6,8 @@
 // Clasificador supervisado de máxima verosimilitud (Montero Ruiz et al.,
 // 1998; Rogerio-Candelera & Élez Villar, Altamira): el usuario marca zonas
 // de pintura y de soporte con TrainingMarker, y el worker entrena una
-// gaussiana por clase y clasifica cada píxel según a cuál se parece más.
+// gaussiana por clase de forma predeterminada. El modo experimental
+// opcional ajusta un perfil por muestra de roca, conservando el de pintura.
 // Sustituye por completo al k-medias no supervisado de versiones
 // anteriores, que adivinaba solo cuál de sus dos grupos llamar "pintura" y
 // fallaba en encuadres cerrados con soporte de tono parecido al pigmento.
@@ -21,6 +22,8 @@ import { UIController } from './ui-controller.js';
 import { ProcessingController } from './processing-controller.js';
 import { TrainingMarker } from './training-marker.js';
 import { ExportManager } from './export-manager.js';
+import { TraceTools } from './trace-tools.js';
+import { reviewRows } from './trace-geometry.js';
 
 export const ShapeExtractor = {
     shapeConstants: null,
@@ -28,6 +31,7 @@ export const ShapeExtractor = {
     width: 0,
     height: 0,
     computing: false,
+    sampleRevision: 0,
     threshold: 0.5,
 
     // Limpieza morfológica: quita motas sueltas de la máscara ya recortada
@@ -42,7 +46,14 @@ export const ShapeExtractor = {
 
     init() {
         el('calcShapeBtn').addEventListener('click', () => this.compute());
-        el('shapeOverlayToggle').addEventListener('change', (e) => this.setOverlayVisible(e.target.checked));
+        el('multiSupport').addEventListener('change', () => {
+            this.samplesChanged('Ha cambiado el método. Vuelve a calcular la clasificación.');
+        });
+        el('shapeOverlayToggle').addEventListener('change', (e) => {
+            if (TraceTools.reviewing) TrainingMarker.setMode(null);
+            this.setOverlayVisible(e.target.checked);
+            TrainingMarker.redraw();
+        });
         el('shapeThreshold').addEventListener('input', () => this.onThresholdChange());
         el('exportShapeProbBtn').addEventListener('click', () => this.exportProbability());
         el('exportShapeSilhouetteBtn').addEventListener('click', () => this.exportSilhouette());
@@ -53,7 +64,21 @@ export const ShapeExtractor = {
         this.onMorphRadiusChange();
     },
 
+    samplesChanged(message = 'Las muestras han cambiado. Vuelve a calcular la clasificación.') {
+        if (!this.computing && !this.shapeConstants) return;
+        const wasComputing = this.computing;
+        this.reset();
+        el('shapeStatus').textContent = message;
+        if (wasComputing && !ProcessingController.busy && !ExportManager.exporting) {
+            UIController.updateStatus('Listo', 'ok');
+        }
+    },
+
     reset() {
+        if (TraceTools.reviewing) TrainingMarker.setMode(null);
+        if (el('traceReview')) el('traceReview').disabled = true;
+        el('trainingOverlay')?.querySelector('.clip-box')?.remove();
+        this.sampleRevision++;
         this.shapeConstants = null;
         this.probability = null;
         this.width = 0;
@@ -84,6 +109,7 @@ export const ShapeExtractor = {
         }
         if (this.computing) return;
         this.computing = true;
+        TrainingMarker.setMode(null);
         el('calcShapeBtn').disabled = true;
         UIController.updateStatus("Clasificando pintura y soporte", "busy");
 
@@ -95,16 +121,25 @@ export const ShapeExtractor = {
             type: 'shape',
             imgData: { width: originalData.width, height: originalData.height, data: bufferCopy },
             regions: TrainingMarker.regions,
+            multiSupport: el('multiSupport').checked,
+            sampleRevision: this.sampleRevision,
             version: ProcessingController.imageVersion
         }, [bufferCopy.buffer]);
     },
 
     handleWorkerMessage(data) {
-        if (data.version !== ProcessingController.imageVersion) return;
+        if (data.version !== ProcessingController.imageVersion ||
+            data.sampleRevision !== this.sampleRevision) return;
         this.computing = false;
         el('calcShapeBtn').disabled = false;
 
         if (data.error) {
+            if (data.code === 'small-support') {
+                const message = 'Cada muestra de roca necesita al menos 9 píxeles. Amplía la marca o desactiva Soporte multicolor.';
+                el('shapeStatus').textContent = message;
+                UIController.updateStatus(message, 'warn');
+                return;
+            }
             UIController.updateStatus("No se pudo clasificar la imagen: " + data.error, "error");
             return;
         }
@@ -128,6 +163,8 @@ export const ShapeExtractor = {
         ['exportShapeProbBtn', 'exportShapeSilhouetteBtn', 'exportShapeContourBtn'].forEach(id => { el(id).disabled = false; });
         el('shapeOverlayToggle').disabled = false;
         el('shapeOverlayToggle').checked = true;
+        el('traceReview').disabled = false;
+        TrainingMarker.redraw();
         el('morphCleanupToggle').disabled = false;
         this.cleanedMask = null;
         if (this.cleanupEnabled) this.computeCleanedMask();
@@ -236,6 +273,7 @@ export const ShapeExtractor = {
         const ctx = canvas.getContext('2d');
         const imgData = ctx.createImageData(this.width, this.height);
         const out = imgData.data;
+        const reviewing = TraceTools.visible;
 
         // Con la limpieza activada se muestra la máscara ya recortada y
         // limpia (0/255), para poder ver de un vistazo qué motas ha
@@ -255,7 +293,14 @@ export const ShapeExtractor = {
                 const p = prob[i];
                 const d = i * 4;
                 out[d] = 98; out[d + 1] = 201; out[d + 2] = 191; // mismo acento cian de la interfaz
-                out[d + 3] = (p >= t) ? Math.round(90 + (p / 255) * 140) : Math.round((p / 255) * 55);
+                out[d + 3] = (p >= t) ? Math.round(90 + (p / 255) * 140) : reviewing ? 0 : Math.round((p / 255) * 55);
+            }
+        }
+        if (reviewing) {
+            const apply = reviewRows(TraceTools.edits, this.width, this.height);
+            for (let y=0; y<this.height; y++) {
+                const row = out.subarray(y*this.width*4, (y+1)*this.width*4);
+                apply(row, y, true);
             }
         }
         ctx.putImageData(imgData, 0, 0);
@@ -263,37 +308,41 @@ export const ShapeExtractor = {
 
     suffixedFileName(extension, suffix) {
         const full = ExportManager.getFileName(extension);
+        const count = this.shapeConstants?.classes.soporte.profiles?.length;
         if (suffix !== 'probabilidad') {
             suffix += '_umbral' + Math.round(this.threshold * 100);
             if (this.cleanupEnabled) suffix += '_radio' + this.morphRadius;
         }
+        if (count) suffix += '_multicolor' + count;
         return full.replace(new RegExp('\\.' + extension + '$'), '_' + suffix + '.' + extension);
     },
 
     async exportProbability() {
         if (!this.shapeConstants || !UIController.sourceBlob) return;
         try {
+            const name = this.suffixedFileName('png', 'probabilidad');
             UIController.updateStatus("Exportando el mapa de probabilidad", "busy", { toast: true });
             const blob = await ProcessingController.exportFullResolution({
                 blob: UIController.sourceBlob,
                 kind: 'shape_probability',
                 shapeConstants: this.shapeConstants
             });
-            ExportManager.downloadBlob(blob, this.suffixedFileName('png', 'probabilidad'));
+            ExportManager.downloadBlob(blob, name);
             UIController.updateStatus("Exportado", "ok", { toast: true });
         } catch (err) {
             UIController.updateStatus("No se pudo exportar el mapa de probabilidad: " + (err.message || err), "error");
         }
     },
 
-    async exportSilhouette() {
+    async exportSilhouette(edits = null) {
         if (!this.shapeConstants || !UIController.sourceBlob) return;
         try {
-            const name = this.suffixedFileName('png', 'silueta');
+            const name = this.suffixedFileName('png', edits ? 'calco_revisado' : 'silueta');
             UIController.updateStatus("Exportando la silueta recortada", "busy", { toast: true });
             const blob = await ProcessingController.exportFullResolution({
                 blob: UIController.sourceBlob,
                 kind: 'shape_silhouette',
+                edits,
                 shapeConstants: this.shapeConstants,
                 shapeThreshold: this.threshold,
                 cleanupEnabled: this.cleanupEnabled,

@@ -40,6 +40,7 @@ import {
     applyShapeSilhouette, AMBIGUITY_BAND
 } from './worker/shape-classifier.js';
 import { morphologicalOpen } from './worker/morphology.js';
+import { reviewRows } from './js/trace-geometry.js';
 import { applyStructuralPreview, applyStructuralScaled, structuralScales, structuralMargin, stripHeight } from './worker/structural-filters.js';
 import { TiffWriter } from './worker/tiff-writer.js';
 import { PngWriter } from './worker/png-writer.js';
@@ -124,7 +125,7 @@ function handleProcess(data) {
  * dibujar el mapa de calor sin tener que volver a pedirlo.
  */
 function handleShapeCompute(data) {
-    const version = data.version;
+    const { version, sampleRevision } = data;
     try {
         const { imgData, regions } = data;
         if (!imgData || !imgData.data || imgData.width <= 0 || imgData.height <= 0) {
@@ -136,7 +137,7 @@ function handleShapeCompute(data) {
             throw new Error("Los datos de la imagen están incompletos.");
         }
 
-        const shapeConstants = computeShapeConstants(imgData.data, w, h, regions);
+        const shapeConstants = computeShapeConstants(imgData.data, w, h, regions, data.multiSupport === true);
 
         const probability = new Uint8Array(numPixels);
         let nPintura = 0, nAmbiguous = 0, nUnknown = 0;
@@ -155,11 +156,11 @@ function handleShapeCompute(data) {
         shapeConstants.nAmbiguous = nAmbiguous;
         shapeConstants.nTotal = numPixels;
 
-        self.postMessage({ type: 'shape', shapeConstants, probability, width: w, height: h, version }, [probability.buffer]);
+        self.postMessage({ type: 'shape', shapeConstants, probability, width: w, height: h, version, sampleRevision }, [probability.buffer]);
 
     } catch (err) {
         self.postMessage({
-            type: 'shape',
+            type: 'shape', sampleRevision, code:err?.code,
             error: (err && err.message) ? err.message : String(err),
             version
         });
@@ -346,6 +347,7 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
     if (!shapeConstants) throw new Error("Todavía no se ha calculado la clasificación pintura/soporte.");
 
     const isSilhouette = (kind === 'shape_silhouette');
+    const review = isSilhouette && job.edits?.length ? reviewRows(job.edits, W, H) : null;
     const channels = isSilhouette ? 4 : 3;
 
     const stripRows = Math.min(H, stripHeight(W));
@@ -375,6 +377,7 @@ async function handleShapeExportPlain(job, bitmap, W, H, report) {
 
         for (let r = 0; r < rows; r++) {
             outRow.set(stripOut.subarray(r * W * channels, (r + 1) * W * channels));
+            if (review) review(outRow, y0+r);
             await png.writeRow(outRow);
         }
 
@@ -441,6 +444,7 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
     }
 
     const cleaned = morphologicalOpen(mask, W, H, radius, mask);
+    const review = job.edits?.length ? reviewRows(job.edits, W, H) : null;
 
     // --- Pasada 2: volver a decodificar y escribir el PNG con la máscara limpia ---
     const png = new PngWriter(W, H, true);
@@ -460,6 +464,7 @@ async function handleShapeExportCleaned(job, bitmap, W, H, report) {
                 outRow[d] = src[s]; outRow[d + 1] = src[s + 1]; outRow[d + 2] = src[s + 2];
                 outRow[d + 3] = cleaned[rowOff + x];
             }
+            if (review) review(outRow, y0+r);
             await png.writeRow(outRow);
         }
         report('procesando', 0.4 + (y0 + rows) / H * 0.6);

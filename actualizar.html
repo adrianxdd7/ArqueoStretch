@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArqueoStretch</title>
+<style>
+    body { background:#101013; color:#f2f3f5; font:16px system-ui; display:grid; place-items:center; min-height:90vh }
+    a { color:inherit; display:grid; justify-items:center; gap:16px; text-decoration:none }
+</style>
+<a href="./"><img src="favicon.svg" alt="" width="68">ArqueoStretch<progress></progress></a>
+<script type="module">
+// Entrada explícita fuera de la caché antigua. Nunca se recarga una sesión de trabajo.
+async function update() {
+    if (!('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return;
+    await reg.update();
+    const worker = reg.installing || reg.waiting || reg.active;
+    if (!worker) return;
+    await new Promise(resolve => {
+        function check() {
+            if (worker.state === 'activated' || worker.state === 'redundant') resolve();
+        }
+        worker.addEventListener('statechange', check);
+        check();
+    });
+}
+try {
+    await Promise.race([update(), new Promise(resolve => setTimeout(resolve, 30000))]);
+} catch {
+    // Sin red, abre la última instalación disponible.
+} finally {
+    location.replace('./');
+}
+</script>
+</html>

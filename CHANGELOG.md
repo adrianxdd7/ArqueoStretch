@@ -2,6 +2,16 @@
 
 Este registro comienza con la base pública 0.16.1; no reconstruye artificialmente las versiones anteriores. Consultar el historial Git para ellas. Describir en cada nueva release cambios relevantes, limitaciones y migraciones, no una lista de cada modificación de código.
 
+## 0.19.0 — en revisión
+
+- 0.19.0-rc.3 incorpora **Soporte multicolor** como opción experimental. Con dos o más marcas se ajusta un perfil por muestra de roca. El modo clásico sigue activo por defecto. Los archivos multicolor indican el número de perfiles en el nombre. La comparación sintética y sus límites se documentan en TESTING.md.
+
+- La pestaña muestra «ArqueoStretch» en todos los idiomas. El icono de bienvenida conserva el contorno de la imagen sin el borde claro superpuesto.
+- Ficha compacta a la izquierda del zoom, fuera de la fotografía. Incluye un selector de calidad sincronizado con Ajustes y 1:1. En pantallas estrechas y en Comparar se abre desde el botón de información de la barra inferior.
+- Calco experimental. Se puede marcar pintura y soporte con pincel o rectángulo, deshacer la última muestra, ocultar las marcas y regular la opacidad. La revisión manual permite delimitar una figura, añadir y borrar áreas y descargar un PNG independiente a resolución completa.
+- La revisión 0.19.0-rc.2 utiliza una caché propia. La entrada `actualizar.html` comprueba la actualización antes de abrir la aplicación.
+- Calco experimental. Al añadir o borrar muestras se descartan el mapa y la limpieza anteriores, incluidas las respuestas pendientes. Las tres exportaciones de calco se habilitan de nuevo al recalcular. Se conserva el método de clasificación.
+
 ## 0.18.0 — en revisión
 
 - Anotaciones manuales de puntos y zonas y medidas en píxeles de la foto orientada. Edición de texto, visibilidad y recuperación del último borrado en los dos diseños y los ocho idiomas.

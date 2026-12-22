@@ -46,9 +46,12 @@ Salida: formatos comprobados y reimportación reproducible, sin alterar los resu
 - [ ] Acordar la calibración física y la escala gráfica con referencia explícita, comprobando límites de perspectiva y plano de medida. No inferir escala por EXIF de cámara.
 - [x] Exportar la capa SVG y una composición opcional con el PNG realzado. Mantener el tratamiento fotográfico independiente de las observaciones.
 
-## 0.19 — calco y análisis (P1/P2)
+## 0.19 — visor, calco y análisis (P1/P2)
 
-- [ ] Afinar selección de muestras, incertidumbre, píxeles sin clasificar y revisión visual.
+- [x] Simplificar título e icono. Colocar los datos de la foto y el selector de calidad a la izquierda del zoom, bajo el visor.
+- [x] Añadir pincel de muestras, deshacer, opacidad del mapa y revisión manual con delimitación y PNG independiente.
+- [x] Probar un modo opcional de varios perfiles de soporte, con comparación sintética frente al clásico.
+- [ ] Revisar incertidumbre y píxeles sin clasificar. Contrastar ambos modos con zonas de referencia reales, incluidas sombras y roca de color próximo a la pintura.
 - [ ] Guardar muestras, parámetros, umbral y radios de limpieza, incluyendo resolución de referencia; mejorar reproducibilidad del calco.
 - [ ] Comparar contra casos anotados por especialistas (no tratar una silueta generada como verdad de terreno).
 - [ ] Evaluar nuevos métodos solo con fundamento y casos comparables, sin IA generativa que invente motivos.

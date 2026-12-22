@@ -137,7 +137,7 @@ filtros en la superficie disponible. **Información** explica cada filtro.
 
 ## Resolución: qué ves y qué exportas
 
-Hay dos resoluciones distintas, y entender la diferencia evita malentendidos.
+A la izquierda del zoom, debajo de la foto, puedes consultar las dimensiones, los megapíxeles y el tamaño del archivo. Pulsa el nombre de la calidad para cambiarla ahí mismo o usa **Ajustes → Vista previa**. En pantallas estrechas y en Comparar, abre la ficha con el botón de información de la barra inferior. Si seleccionas **Original** y el dispositivo necesita reducir la imagen, la ficha indica **Reducida** y muestra los píxeles que se están usando.
 
 En escritorio se selecciona **Original** por defecto. **1:1** carga la resolución original si cabe y muestra cada
 píxel de la fotografía en un píxel físico de pantalla. Vuelve a pulsar para
@@ -259,17 +259,24 @@ La casilla de GPS también se aplica al JSON guardado desde Anotaciones.
 
 En **Extraer forma**, marca varios ejemplos de pintura y de soporte. Incluye
 la variación de iluminación y textura que observes en cada clase. Evita mezclar
-ambas en el mismo recuadro.
+ambas en el mismo recuadro. Para trazos finos, amplía la foto y elige
+**Pincel**. Ajusta el diámetro en píxeles de la vista previa y pulsa
+**Marcar pintura** o **Marcar soporte**. Un trazo que vuelve sobre sí mismo
+cuenta cada píxel una sola vez. Las muestras distintas se acumulan igual que
+los rectángulos. Puedes deshacer la última muestra, ocultar las marcas y ajustar
+la opacidad del mapa sin modificar las probabilidades.
 
-1. **Calcular clasificación.** El clasificador supervisado estima una distribución
+1. **Calcular clasificación.** Por defecto, el clasificador supervisado estima una distribución
    gaussiana para cada clase a partir de las muestras RGB de la vista previa
    original. Las muestras son independientes del filtro de realce y de su zona
    de cálculo. El modelo compara las verosimilitudes de cada píxel suponiendo
-   igual probabilidad inicial para las dos clases.
+   igual probabilidad inicial para las dos clases. Si añades o borras muestras,
+   se retira el mapa anterior. Vuelve a pulsar **Calcular clasificación** con
+   muestras de ambas clases para poder exportar el calco actualizado.
 2. **Mapa de probabilidad.** El resultado expresa el parecido relativo con las
    muestras. Un valor alto por sí solo no demuestra que haya pigmento. El
    indicador de ambigüedad cuenta los valores entre 0,35 y 0,65. Desde la
-   versión 0.11, si la distancia de Mahalanobis supera 4 en ambas clases,
+   versión 0.11, si la distancia de Mahalanobis supera 4 en todos los perfiles,
    el píxel queda **sin clasificar**. Es un criterio heurístico. Estos píxeles
    aparecen en gris en el PNG del mapa y quedan fuera de la silueta y el
    contorno incluso con el umbral mínimo. Revisa las muestras si faltan tonos.
@@ -277,7 +284,7 @@ ambas en el mismo recuadro.
    umbral. La limpieza opcional aplica una apertura morfológica a la máscara.
    Los nombres de la silueta y del SVG indican el umbral y, si corresponde,
    el radio de limpieza en píxeles de la vista previa.
-4. **Exportación**, en tres formatos:
+4. **Exportaciones automáticas**
    - **Mapa de probabilidad (`.png`)**, a resolución completa.
    - **Silueta recortada (`.png`)**, con fondo transparente fuera del umbral.
    - **Contorno vectorial (`.svg`)**, trazado con *marching squares* sobre la
@@ -285,6 +292,45 @@ ambas en el mismo recuadro.
      referencia—. Si necesitas más detalle, sube la resolución de trabajo en
      el panel **Vista previa** y vuelve a calcular la clasificación antes de
      exportar el contorno.
+
+### Soporte multicolor (experimental)
+
+Si el mapa incluye demasiada roca, activa **Soporte multicolor** y marca por
+separado cada tono que quieras representar. Por ejemplo, haz una pincelada en
+la roca iluminada, otra en la sombra y otra sobre la roca rojiza que se coló en
+el calco. Evita cruzar dos tonos con la misma pincelada. Repite **Calcular
+clasificación** y compara con el método clásico sin cambiar las marcas ni el umbral.
+
+Cada marca de soporte, ya sea un rectángulo o una pincelada, necesita al menos
+9 píxeles de la vista. Se estima un perfil RGB por marca y se promedian sus
+densidades con el mismo peso. Repetir un tono con varias marcas aumenta su peso.
+Las muestras de pintura siguen agrupadas. Con una sola muestra de soporte se
+mantiene el cálculo clásico. La opción se desactiva al abrir otra foto.
+
+Una mejor separación del soporte puede excluir parte de la pintura. Comprueba
+los trazos débiles sobre el original. Si las distribuciones RGB de roca y pintura
+coinciden, este método no puede distinguirlas por ubicación o textura. El coste
+por píxel aumenta con el número de marcas de roca. Las exportaciones del modo
+multicolor añaden al nombre el número de perfiles, por ejemplo `_multicolor4`.
+
+### Revisión manual
+
+Después de calcular, **Delimitar figura** restringe la revisión a un rectángulo.
+Si marcas otro, sustituye al anterior. Usa **Añadir** para incluir zonas a mano
+y **Borrar** para excluirlas. En el visor las adiciones se distinguen en ámbar.
+Puedes deshacer cada retoque y alternar **Ver calco revisado** para comparar.
+
+**Calco revisado (.png)** guarda una copia a resolución original sobre fondo
+transparente. Los retoques se aplican después del umbral y la limpieza y el
+rectángulo limita el resultado final. El PNG conserva los colores de la foto.
+El mapa, la silueta automática y el SVG se exportan siempre sin retoques.
+Si añades manualmente una zona sin clasificar, esa decisión forma parte de
+tu interpretación. Guarda ambas versiones para documentar la diferencia.
+
+Los trazos y retoques se mantienen durante la sesión con la misma foto.
+Al cambiar de resolución, vuelve a calcular con las muestras conservadas.
+El JSON de parámetros aún no guarda las muestras ni los retoques. Descarga
+el PNG antes de cambiar de imagen o cerrar la pestaña.
 
 ## Coordenadas GPS: leer antes de compartir
 

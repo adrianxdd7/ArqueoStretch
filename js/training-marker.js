@@ -3,44 +3,58 @@
 //
 // Zonas de entrenamiento (pintura / soporte)
 //
-// Fase 1 del clasificador supervisado: solo marca y guarda las zonas, en
-// píxeles de imagen, con la misma mecánica de arrastrar que ya usa
-// RoiSelector para la zona de cálculo. Todavía no alimenta ninguna
-// clasificación — eso llega en la fase siguiente, cuando el worker
-// sustituya el k-medias actual por un clasificador estadístico entrenado
-// con estas zonas.
+// Rectángulos en píxeles de la vista y trazos relativos a la foto.
+// Solo se notifica una edición
+// al confirmar una marca válida o borrar las muestras, nunca al redibujar.
 // =========================================================================
 import { el } from './dom.js';
 import { UIController } from './ui-controller.js';
 import { RoiSelector } from './roi-selector.js';
 import { ZoomController } from './zoom-controller.js';
+import { TraceTools } from './trace-tools.js';
 
 export const TrainingMarker = {
-    mode: null,           // null | 'pintura' | 'soporte'
+    mode: null,           // null | 'pintura' | 'soporte' | 'clip' | 'add' | 'erase'
     dragging: false,
     startContainerPoint: null,
     dragBox: null,
-    regions: { pintura: [], soporte: [] },   // {x, y, w, h} en píxeles de imagen
+    regions: { pintura: [], soporte: [] },
+    order: [],
 
-    init() {
+    init(shape) {
+        this.onChange = () => shape.samplesChanged();
         this.card = el('viewerCard');
         this.overlayContainer = el('trainingOverlay');
+        TraceTools.init(this, shape);
+        el('undoSample').onclick = () => {
+            const cls = this.order.pop();
+            if (!cls) return;
+            this.regions[cls].pop();
+            this.onChange();
+            this.redraw();
+            this.updateCounts();
+        };
 
         el('markPaintBtn').addEventListener('click', () => this.toggleMode('pintura'));
         el('markSupportBtn').addEventListener('click', () => this.toggleMode('soporte'));
         el('clearTrainingBtn').addEventListener('click', () => this.clearAll());
 
         this.card.addEventListener('mousedown', (e) => this.onDown(e));
-        this.card.addEventListener('mousemove', (e) => this.onMove(e));
+        window.addEventListener('mousemove', (e) => this.onMove(e));
         window.addEventListener('mouseup', (e) => this.onUp(e));
         this.card.addEventListener('touchstart', (e) => this.onDown(e), { passive: false });
         this.card.addEventListener('touchmove', (e) => this.onMove(e), { passive: false });
         this.card.addEventListener('touchend', (e) => this.onUp(e), { passive: false });
+        this.card.addEventListener('touchcancel', () => this.cancel());
+        window.addEventListener('blur', () => this.cancel());
 
         this.updateCounts();
     },
 
     reset() {
+        TraceTools.reset();
+        el('multiSupport').checked = false;
+        this.order = [];
         this.regions = { pintura: [], soporte: [] };
         this.setMode(null);
         this.redraw();
@@ -59,22 +73,34 @@ export const TrainingMarker = {
     // gesto de arrastrar sobre el visor, así que solo uno puede estar
     // activo a la vez.
     setMode(cls) {
+        this.cancel();
         this.mode = cls;
+        TraceTools.syncMode(cls);
         if (cls) {
             if (RoiSelector.drawMode) RoiSelector.toggleDrawMode();
-            ZoomController.reset();
+            if (!TraceTools.brush && !TraceTools.reviewing) ZoomController.reset();
         }
         el('markPaintBtn').setAttribute('aria-pressed', String(cls === 'pintura'));
         el('markPaintBtn').classList.toggle('btn--primary', cls === 'pintura');
         el('markSupportBtn').setAttribute('aria-pressed', String(cls === 'soporte'));
         el('markSupportBtn').classList.toggle('btn--primary', cls === 'soporte');
         this.card.classList.toggle('marking-training', !!cls);
-        if (cls) UIController.updateStatus(`Arrastra sobre la imagen para marcar una zona de ${cls}.`, "ok", { toast: true });
+        if (cls && !TraceTools.reviewing) UIController.updateStatus(`Arrastra sobre la imagen para marcar una zona de ${cls}.`, "ok", { toast: true });
+    },
+
+    cancel() {
+        TraceTools.cancel();
+        this.dragging = false;
+        this.dragBox?.remove();
+        this.dragBox = null;
     },
 
     onDown(evt) {
-        if (!this.mode || !UIController.currentOriginalData) return;
+        if (!this.mode || !UIController.currentOriginalData || evt.button > 0 ||
+            evt.target.closest('button,select,input')) return;
+        if (evt.touches?.length > 1) return this.cancel();
         evt.preventDefault();
+        if (TraceTools.brush || TraceTools.reviewing) return TraceTools.start(evt);
         this.dragging = true;
         this.startContainerPoint = RoiSelector.containerPoint(evt);
         this.dragBox = document.createElement('div');
@@ -87,6 +113,10 @@ export const TrainingMarker = {
     },
 
     onMove(evt) {
+        if (TraceTools.stroke) {
+            evt.preventDefault();
+            return TraceTools.move(evt);
+        }
         if (!this.dragging) return;
         evt.preventDefault();
         const p = RoiSelector.containerPoint(evt);
@@ -97,6 +127,7 @@ export const TrainingMarker = {
     },
 
     onUp(evt) {
+        if (TraceTools.stroke) return TraceTools.end(evt);
         if (!this.dragging) return;
         this.dragging = false;
         const p = RoiSelector.containerPoint(evt);
@@ -114,26 +145,37 @@ export const TrainingMarker = {
             return;
         }
 
-        this.regions[this.mode].push({ x: Math.round(c0.x), y: Math.round(c0.y), w: Math.round(regW), h: Math.round(regH) });
+        this.addSample({ x: Math.round(c0.x), y: Math.round(c0.y), w: Math.round(regW), h: Math.round(regH) });
+    },
+
+    addSample(region) {
+        this.regions[this.mode].push(region);
+        this.order.push(this.mode);
+        this.onChange();
         this.redraw();
         this.updateCounts();
     },
 
     clearAll() {
+        this.cancel();
+        this.order = [];
         this.regions = { pintura: [], soporte: [] };
+        this.onChange();
         this.redraw();
         this.updateCounts();
     },
 
     redraw() {
         this.overlayContainer.innerHTML = '';
+        TraceTools.redrawLimit();
         const rect = this.card.getBoundingClientRect();
         for (const cls of ['pintura', 'soporte']) {
             for (const reg of this.regions[cls]) {
+                if (reg.points) { TraceTools.draw(reg); continue; }
                 const box = this.imageRectToScreenBox(reg, rect);
                 if (!box) continue;
                 const div = document.createElement('div');
-                div.className = 'training-box training-box--' + cls;
+                div.className = 'sample training-box training-box--' + cls;
                 div.style.left = box.left + 'px';
                 div.style.top = box.top + 'px';
                 div.style.width = box.width + 'px';
@@ -168,6 +210,7 @@ export const TrainingMarker = {
     },
 
     updateCounts() {
+        el('undoSample').disabled = !this.order.length;
         const n = this.regions.pintura.length;
         const m = this.regions.soporte.length;
         el('paintRegionCount').textContent = n + (n === 1 ? ' zona' : ' zonas');

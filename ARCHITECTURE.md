@@ -1,6 +1,6 @@
 # Arquitectura y mapa técnico
 
-Mapa técnico de 0.18.0 en revisión. [README.md](README.md) contiene la explicación matemática y las convenciones de diseño.
+Mapa técnico de 0.19.0 en revisión. [README.md](README.md) contiene la explicación matemática y las convenciones de diseño.
 
 ## Flujo de datos
 
@@ -30,6 +30,7 @@ Mapa técnico de 0.18.0 en revisión. [README.md](README.md) contiene la explica
 - La cola de previsualización procesa color y estructura. La copia RGBA transferida al worker puede reutilizarse como destino. La fuente del controlador permanece intacta. Las respuestas obsoletas se descartan antes de habilitar la exportación.
 - En estructura, `applyStructuralPreview` y la exportación comparten `applyStructuralScaled`. La vista completa replica el origen local de cada banda de 4 000 000 de píxeles objetivo y su margen, incluso cuando procesa la imagen de una sola vez. Cambiar ese origen afecta a la interpolación fraccionaria. El visor aplica la tabla de niveles RGB8 en WebGL2 y la exportación y las miniaturas la aplican en CPU.
 - Al perder WebGL2 se suspende el dibujo. La restauración recrea el programa, los uniformes, el VAO y las texturas. Se recupera la vista desde los datos de CPU, incluida la vista temporal del original.
+- El calco clásico agrupa todas las zonas por clase. El modo opcional Soporte multicolor calcula en `worker/shape-classifier.js` una gaussiana por marca de soporte antes de combinar las densidades con peso 1/n. El rechazo usa la menor distancia de Mahalanobis entre todos los perfiles, incluido el de pintura. Se conserva el umbral de distancia 4. La salida del worker comparte los perfiles entre visor y exportaciones, y el cambio de método invalida la revisión de muestras.
 - La limpieza del calco identifica cada solicitud por versión de imagen y revisión de máscara. Solo se envía la revisión pendiente más reciente. No se sustituye una máscara pendiente por el mapa continuo al exportar SVG.
 
 ## Localización por tarea
@@ -37,6 +38,8 @@ Mapa técnico de 0.18.0 en revisión. [README.md](README.md) contiene la explica
 | Función | Archivos principales |
 |---|---|
 | Distribución, paneles, lupa/división | studio.css, js/studio.js, js/refine.js, styles.css, index.html |
+| Información de la imagen | js/refine.js mueve el mismo `#readout` entre el diseño clásico y `#viewerInfo` en la barra inferior. js/ui-controller.js sincroniza los dos selectores de calidad al cargar la vista. |
+| Revisión manual | js/trace-tools.js conserva trazos relativos a la fuente y el historial de edición. js/trace-geometry.js se comparte con worker.js para calcular intervalos de píxeles y aplicar retoques por filas al alfa del PNG revisado. |
 | Comparación y muestras | js/proofs.js, worker/proofs.js, js/layout.js |
 | Zoom, minimapa, ROI | js/zoom-controller.js, js/minimap.js, js/roi-selector.js |
 | Importación/cámara | js/image-loader.js, worker/photo-import.js, worker/tiff.js, js/camera-controller.js |

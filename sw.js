@@ -1,6 +1,7 @@
 /* ArqueoStretch - service worker
  *
  * El HTML y los módulos se renuevan juntos al cambiar APP_VERSION.
+ * El visor y el worker de calco deben compartir el protocolo de revisión de muestras.
  * Una caché por versión evita mezclar el visor nuevo con workers antiguos.
  */
 
@@ -53,6 +54,8 @@ const ASSETS = [
     './js/processing-controller.js',
     './js/export-manager.js',
     './js/shape-extractor.js',
+    './js/trace-tools.js',
+    './js/trace-geometry.js',
     './js/ui-controller.js',
     './worker.js?isolated=1',
     './worker/linalg.js',

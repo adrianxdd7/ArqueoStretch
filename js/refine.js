@@ -28,7 +28,8 @@ export function mountControls(setView, closePanel) {
     place('power', el('intensitySlider').closest('.slider-block'));
     place('downloadSlot', el('exportZone'));
     place('adjustments', el('proCardProcessing'), el('histogramUI'), el('previewPanel'),
-        el('configLibraryCard'), el('readout'));
+        el('configLibraryCard'));
+    place('viewerInfo', el('readout'));
     place('referenceSlot', el('manualPanel'));
     place('studio', el('viewerToast'));
     const arrange = () => {
