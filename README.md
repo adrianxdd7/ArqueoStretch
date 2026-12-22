@@ -266,7 +266,7 @@ cuenta cada píxel una sola vez. Las muestras distintas se acumulan igual que
 los rectángulos. Puedes deshacer la última muestra, ocultar las marcas y ajustar
 la opacidad del mapa sin modificar las probabilidades.
 
-1. **Calcular clasificación.** El clasificador supervisado estima una distribución
+1. **Calcular clasificación.** Por defecto, el clasificador supervisado estima una distribución
    gaussiana para cada clase a partir de las muestras RGB de la vista previa
    original. Las muestras son independientes del filtro de realce y de su zona
    de cálculo. El modelo compara las verosimilitudes de cada píxel suponiendo
@@ -276,7 +276,7 @@ la opacidad del mapa sin modificar las probabilidades.
 2. **Mapa de probabilidad.** El resultado expresa el parecido relativo con las
    muestras. Un valor alto por sí solo no demuestra que haya pigmento. El
    indicador de ambigüedad cuenta los valores entre 0,35 y 0,65. Desde la
-   versión 0.11, si la distancia de Mahalanobis supera 4 en ambas clases,
+   versión 0.11, si la distancia de Mahalanobis supera 4 en todos los perfiles,
    el píxel queda **sin clasificar**. Es un criterio heurístico. Estos píxeles
    aparecen en gris en el PNG del mapa y quedan fuera de la silueta y el
    contorno incluso con el umbral mínimo. Revisa las muestras si faltan tonos.
@@ -292,6 +292,26 @@ la opacidad del mapa sin modificar las probabilidades.
      referencia—. Si necesitas más detalle, sube la resolución de trabajo en
      el panel **Vista previa** y vuelve a calcular la clasificación antes de
      exportar el contorno.
+
+### Soporte multicolor (experimental)
+
+Si el mapa incluye demasiada roca, activa **Soporte multicolor** y marca por
+separado cada tono que quieras representar. Por ejemplo, haz una pincelada en
+la roca iluminada, otra en la sombra y otra sobre la roca rojiza que se coló en
+el calco. Evita cruzar dos tonos con la misma pincelada. Repite **Calcular
+clasificación** y compara con el método clásico sin cambiar las marcas ni el umbral.
+
+Cada marca de soporte, ya sea un rectángulo o una pincelada, necesita al menos
+9 píxeles de la vista. Se estima un perfil RGB por marca y se promedian sus
+densidades con el mismo peso. Repetir un tono con varias marcas aumenta su peso.
+Las muestras de pintura siguen agrupadas. Con una sola muestra de soporte se
+mantiene el cálculo clásico. La opción se desactiva al abrir otra foto.
+
+Una mejor separación del soporte puede excluir parte de la pintura. Comprueba
+los trazos débiles sobre el original. Si las distribuciones RGB de roca y pintura
+coinciden, este método no puede distinguirlas por ubicación o textura. El coste
+por píxel aumenta con el número de marcas de roca. Las exportaciones del modo
+multicolor añaden al nombre el número de perfiles, por ejemplo `_multicolor4`.
 
 ### Revisión manual
 

@@ -273,6 +273,59 @@ async function workerTest(name, fn, url = './worker.js?isolated=1') {
 }
 
 const imgData = { data: rgba, width, height };
+test('Soporte multicolor: una sola muestra conserva el método clásico y las pequeñas no se omiten', () => {
+    const classic = computeShapeConstants(rgba,width,height,regions);
+    const single = computeShapeConstants(rgba,width,height,regions,true);
+    assert(JSON.stringify(classic) === JSON.stringify(single));
+    const extra = { ...regions, soporte:[...regions.soporte,{ x:12,y:0,w:2,h:2 }] };
+    let code;
+    try { computeShapeConstants(rgba,width,height,extra,true); } catch (e) { code = e.code; }
+    assert(code === 'small-support');
+    assert(computeShapeConstants(rgba,width,height,extra).classes.soporte.n === 40);
+});
+
+await workerTest('Soporte multicolor: una pincelada equivale a un perfil y la mezcla conserva el rechazo', async worker => {
+    const dot = { points:[{ x:9/width, y:.5 }], diameter:4/width };
+    const samples = { pintura:regions.pintura, soporte:[dot,{x:12,y:0,w:6,h:6}] };
+    const { shapeConstants:shape } = await send(worker,{ type:'shape',imgData,regions:samples,multiSupport:true });
+    const profiles = shape.classes.soporte.profiles;
+    assert(profiles.length === 2 && profiles[0].n === 12 && profiles[1].n === 36);
+    assert(pigmentProbability(shape,0,255,255) === null);
+    assert(pigmentProbability(shape,151,78,59) > .99);
+    assert(pigmentProbability(shape,20,20,20) < .01);
+    // Dos muestras de diferente tamaño pero de idéntico color a la pintura
+    // y a la roca. La primera aporta 1/2 de la densidad de soporte.
+    const mixed = { ...samples, soporte:[{ ...dot,points:[{x:3/width,y:.5}] },samples.soporte[1]] };
+    const k = computeShapeConstants(rgba,width,height,mixed,true);
+    assertClose(pigmentProbability(k,151,78,59),2/3,1e-10,'Pesos independientes del tamaño');
+});
+
+await workerTest('Roca de cuatro tonos: verificar máscara, exportación y limpieza con los mismos perfiles', async worker => {
+    const tones = [[151,78,59],[146,81,61],[86,83,77],[199,186,168],[163,132,85]];
+    const width=30, height=6, data = new Uint8ClampedArray(width*height*4);
+    for (let i=0; i<width*height; i++) data.set([...tones[Math.floor((i%width)/6)],255],i*4);
+    const rects = tones.map((_,i)=>({x:i*6,y:0,w:6,h:6}));
+    const job = {type:'shape',imgData:{width,height,data},regions:{pintura:[rects[0]],soporte:rects.slice(1)}};
+    const classic = await send(worker,job);
+    const multi = await send(worker,{...job,multiSupport:true});
+    assert(classic.probability[8]>127 && multi.probability[8]<128);
+    assert(multi.shapeConstants.nPintura===36);
+    assert(pigmentProbability(multi.shapeConstants,147,81,61)<.5);
+    assert(pigmentProbability(multi.shapeConstants,150,78,59)>.5);
+    const canvas = new OffscreenCanvas(width,height);
+    canvas.getContext('2d').putImageData(new ImageData(data,width,height),0,0);
+    const blob = await canvas.convertToBlob();
+    for (const cleanupEnabled of [false,true]) {
+        const result = await send(worker,{type:'export',kind:'shape_silhouette',blob,
+            shapeConstants:multi.shapeConstants,shapeThreshold:.5,cleanupEnabled,morphRadius:1,previewWidth:width});
+        const bitmap = await createImageBitmap(result.blob);
+        const decoded = pixels(bitmap);
+        bitmap.close();
+        for (let i=0; i<width*height; i++) {
+            assert(decoded[i*4+3]===(multi.probability[i]>=128 ? 255 : 0));
+        }
+    }
+});
 test('Pincel: un solo peso por píxel del trazo, incluso al volver atrás o cambiar de escala', () => {
     const points = [{x:.1,y:.3},{x:.9,y:.7},{x:.1,y:.3}];
     for (const w of [50,100]) {
@@ -816,6 +869,16 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
             mark('markSupportBtn', 0);
             $('calcShapeBtn').click();
             await waitFor(() => !$('exportShapeContourBtn').disabled, 'primer calco');
+            assert(!$('multiSupport').checked, 'Se activó el modo experimental por defecto');
+            $('multiSupport').click();
+            checkInvalid();
+            mark('markSupportBtn', 80);
+            $('calcShapeBtn').click();
+            await waitFor(() => !$('exportShapeContourBtn').disabled, 'calco multicolor');
+            $('multiSupport').click();
+            checkInvalid();
+            $('calcShapeBtn').click();
+            await waitFor(() => !$('exportShapeContourBtn').disabled, 'regreso al calco clásico');
             mark('markPaintBtn', 40);
             checkInvalid();
 

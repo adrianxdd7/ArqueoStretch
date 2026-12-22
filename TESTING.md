@@ -16,14 +16,34 @@ La suite en tests.html incluye matemáticas, traducciones y layout, CRC/PNG, cla
 
 ## Regresión de 0.19.0
 
-Se esperan **53 pruebas** con WebGL2, aislamiento y service worker. Repetir sin conexión tras la primera carga.
+Se esperan **56 pruebas** con WebGL2, aislamiento y service worker. Repetir sin conexión tras la primera carga.
 
 1. Comprobar el icono sin líneas claras, la pestaña «ArqueoStretch» en los ocho idiomas y la ausencia de datos en la bienvenida del estudio.
 2. Abrir una foto de más de 1,2 Mpx. Cambiar de Rápida a 1:1 y volver. Las dimensiones de la vista deben seguir al lienzo, mientras que los datos del original permanecen iguales. Si el dispositivo limita Original, debe leerse «Reducida».
 3. En escritorio, cambiar de calidad desde la ficha a la izquierda del zoom y comprobar el selector de Ajustes. En el móvil, abrir la ficha con el botón inferior de información y repetir. Probar Realce, Comparar, Calco, diseño clásico, minimapa y pantalla limpia.
 4. Calcular un calco y añadir una muestra. Verificar que se retiran el mapa y las opciones de exportación hasta recalcular. Borrar las muestras durante el cálculo y comprobar que la respuesta tardía no reactiva el calco anterior.
 5. Con ratón y pantalla táctil, elegir el pincel y marcar ambas clases. Ocultar las muestras y regular la opacidad. Exportar una silueta automática, delimitar la figura, añadir y borrar trazos. Comparar el alfa del PNG revisado y de la silueta automática. Volver a exportar la automática y comprobar la identidad de los píxeles. Deshacer y repetir con limpieza activada.
-6. Con una instalación previa en el mismo origen, abrir `actualizar.html`. Verificar la versión 0.19.0-rc.2, volver a abrir sin red y comprobar que la ficha está fuera de la foto.
+6. Con una instalación previa en el mismo origen, abrir `actualizar.html`. Verificar la versión 0.19.0-rc.3, volver a abrir sin red y comprobar que la ficha está fuera de la foto.
+7. Marcar pintura y varias zonas de soporte. Exportar en clásico y en Soporte multicolor. Comprobar el sufijo del archivo, la invalidación al cambiar de método y que al desactivarlo se recupera el alfa original. Cambiar de foto y comprobar que se desactiva la opción.
+
+### Comparación sintética de soporte multicolor
+
+Ejecutar `node tests/support-benchmark.mjs`. Cada caso usa 10 000 píxeles
+de pintura y 90 000 de roca, independientes de las muestras de entrenamiento
+de 32 × 32 px. Se aplica el umbral del 50 % sin limpieza. La sensibilidad es
+la fracción de pintura recuperada y la tasa de falsos positivos es la fracción
+de roca incluida. Los píxeles sin clasificar se cuentan como no seleccionados.
+
+| Caso | Marcas de roca | Roca incluida, clásico / multicolor | Pintura recuperada, clásico / multicolor |
+|---|---:|---:|---:|
+| Cuatro tonos representados | 4 | 23,21 % / 5,47 % | 99,38 % / 93,40 % |
+| Roca rojiza oscurecida sin actualizar las muestras | 4 | 24,58 % / 23,91 % | 99,28 % / 93,50 % |
+| Misma escena con una muestra del tono oscuro | 5 | 24,30 % / 8,96 % | 98,79 % / 87,41 % |
+| Un tono con la misma distribución que la pintura, también muestreado | 5 | 24,71 % / 23,34 % | 98,91 % / 93,20 % |
+
+Estos casos verifican el comportamiento del modelo en distribuciones simuladas.
+Para estimar su utilidad arqueológica faltan imágenes autorizadas con zonas de
+referencia independientes del entrenamiento.
 
 ## Regresión de 0.18.0
 

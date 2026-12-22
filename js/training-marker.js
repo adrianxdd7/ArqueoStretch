@@ -53,6 +53,7 @@ export const TrainingMarker = {
 
     reset() {
         TraceTools.reset();
+        el('multiSupport').checked = false;
         this.order = [];
         this.regions = { pintura: [], soporte: [] };
         this.setMode(null);

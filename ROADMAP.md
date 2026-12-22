@@ -50,7 +50,8 @@ Salida: formatos comprobados y reimportación reproducible, sin alterar los resu
 
 - [x] Simplificar título e icono. Colocar los datos de la foto y el selector de calidad a la izquierda del zoom, bajo el visor.
 - [x] Añadir pincel de muestras, deshacer, opacidad del mapa y revisión manual con delimitación y PNG independiente.
-- [ ] Revisar incertidumbre y píxeles sin clasificar. Evaluar por separado varios tipos de soporte con casos de referencia y aprobación metodológica.
+- [x] Probar un modo opcional de varios perfiles de soporte, con comparación sintética frente al clásico.
+- [ ] Revisar incertidumbre y píxeles sin clasificar. Contrastar ambos modos con zonas de referencia reales, incluidas sombras y roca de color próximo a la pintura.
 - [ ] Guardar muestras, parámetros, umbral y radios de limpieza, incluyendo resolución de referencia; mejorar reproducibilidad del calco.
 - [ ] Comparar contra casos anotados por especialistas (no tratar una silueta generada como verdad de terreno).
 - [ ] Evaluar nuevos métodos solo con fundamento y casos comparables, sin IA generativa que invente motivos.

@@ -40,7 +40,7 @@ import {
     applyShapeSilhouette, AMBIGUITY_BAND
 } from './worker/shape-classifier.js';
 import { morphologicalOpen } from './worker/morphology.js';
-import { sampleRects, reviewRows } from './js/trace-geometry.js';
+import { reviewRows } from './js/trace-geometry.js';
 import { applyStructuralPreview, applyStructuralScaled, structuralScales, structuralMargin, stripHeight } from './worker/structural-filters.js';
 import { TiffWriter } from './worker/tiff-writer.js';
 import { PngWriter } from './worker/png-writer.js';
@@ -137,10 +137,7 @@ function handleShapeCompute(data) {
             throw new Error("Los datos de la imagen están incompletos.");
         }
 
-        const shapeConstants = computeShapeConstants(imgData.data, w, h, {
-            pintura: sampleRects(regions.pintura, w, h),
-            soporte: sampleRects(regions.soporte, w, h)
-        });
+        const shapeConstants = computeShapeConstants(imgData.data, w, h, regions, data.multiSupport === true);
 
         const probability = new Uint8Array(numPixels);
         let nPintura = 0, nAmbiguous = 0, nUnknown = 0;
@@ -163,7 +160,7 @@ function handleShapeCompute(data) {
 
     } catch (err) {
         self.postMessage({
-            type: 'shape', sampleRevision,
+            type: 'shape', sampleRevision, code:err?.code,
             error: (err && err.message) ? err.message : String(err),
             version
         });

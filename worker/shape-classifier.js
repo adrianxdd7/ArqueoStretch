@@ -22,6 +22,7 @@
 // =========================================================================
 
 import { jacobiEigenDecomposition } from './linalg.js';
+import { sampleRects } from '../js/trace-geometry.js';
 
 /**
  * Media y covarianza (3x3, en RGB) de una clase, a partir de los píxeles
@@ -115,23 +116,30 @@ function classifierFromStats(stats) {
  * covarianza hace ese trabajo internamente), así que sería un paso extra
  * sin efecto en el resultado.
  */
-export function computeShapeConstants(data, w, h, regions) {
+export function computeShapeConstants(data, w, h, regions, multiSupport = false) {
     if (!regions || !regions.pintura || !regions.pintura.length || !regions.soporte || !regions.soporte.length) {
         throw new Error("Marca al menos una zona de pintura y una de soporte antes de calcular.");
     }
 
-    const statsPintura = classStatsFromRegions(data, w, h, regions.pintura);
-    const statsSoporte = classStatsFromRegions(data, w, h, regions.soporte);
-    if (!statsPintura || !statsSoporte) {
-        throw new Error("Las zonas marcadas son demasiado pequeñas. Marca zonas más grandes o añade más.");
+    const fit = (marks, separateSupport = false) => {
+        const stats = classStatsFromRegions(data, w, h, sampleRects(marks, w, h));
+        if (!stats) {
+            const error = new Error("Las zonas marcadas son demasiado pequeñas. Marca zonas más grandes o añade más.");
+            if (separateSupport) error.code = 'small-support';
+            throw error;
+        }
+        return classifierFromStats(stats);
+    };
+    const pintura = fit(regions.pintura);
+    if (!multiSupport || regions.soporte.length === 1) {
+        return { classes: { pintura, soporte:fit(regions.soporte) } };
     }
 
-    return {
-        classes: {
-            pintura: classifierFromStats(statsPintura),
-            soporte: classifierFromStats(statsSoporte)
-        }
-    };
+    // Un perfil por gesto, no por fila del pincel. Los tamaños de las marcas
+    // no son una estimación de la frecuencia de cada tono en la pared.
+    const profiles = regions.soporte.map(mark => fit([mark], true));
+    const n = profiles.reduce((sum, profile) => sum + profile.n, 0);
+    return { classes: { pintura, soporte: { n, profiles } } };
 }
 
 function distanceSquared(cls, r, g, b) {
@@ -157,6 +165,21 @@ const MAX_DISTANCE_SQUARED = 4 ** 2;
 export function pigmentProbability(shape, r, g, b) {
     const { pintura, soporte } = shape.classes;
     const dp = distanceSquared(pintura, r, g, b);
+    if (soporte.profiles) {
+        // Mezcla de densidades gaussianas con igual peso dentro del soporte.
+        // El factor (2π)^(-3/2) es común. Se conservan las dos prioris 1/2.
+        let nearest = dp, sum = 0;
+        for (const profile of soporte.profiles) {
+            const d = distanceSquared(profile, r, g, b);
+            nearest = Math.min(nearest, d);
+            sum += Math.exp(-.5 * (d + profile.logDet));
+        }
+        // Al menos una densidad está dentro del límite de 4 desviaciones.
+        // Así no se divide entre dos densidades que han caído a cero.
+        if (nearest > MAX_DISTANCE_SQUARED) return null;
+        const paint = Math.exp(-.5 * (dp + pintura.logDet));
+        return paint / (paint + sum / soporte.profiles.length);
+    }
     const ds = distanceSquared(soporte, r, g, b);
     if (Math.min(dp, ds) > MAX_DISTANCE_SQUARED) return null;
     const logLPintura = -0.5 * (dp + pintura.logDet);

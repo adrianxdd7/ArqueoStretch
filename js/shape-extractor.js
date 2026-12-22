@@ -6,7 +6,8 @@
 // Clasificador supervisado de máxima verosimilitud (Montero Ruiz et al.,
 // 1998; Rogerio-Candelera & Élez Villar, Altamira): el usuario marca zonas
 // de pintura y de soporte con TrainingMarker, y el worker entrena una
-// gaussiana por clase y clasifica cada píxel según a cuál se parece más.
+// gaussiana por clase de forma predeterminada. El modo experimental
+// opcional ajusta un perfil por muestra de roca, conservando el de pintura.
 // Sustituye por completo al k-medias no supervisado de versiones
 // anteriores, que adivinaba solo cuál de sus dos grupos llamar "pintura" y
 // fallaba en encuadres cerrados con soporte de tono parecido al pigmento.
@@ -45,6 +46,9 @@ export const ShapeExtractor = {
 
     init() {
         el('calcShapeBtn').addEventListener('click', () => this.compute());
+        el('multiSupport').addEventListener('change', () => {
+            this.samplesChanged('Ha cambiado el método. Vuelve a calcular la clasificación.');
+        });
         el('shapeOverlayToggle').addEventListener('change', (e) => {
             if (TraceTools.reviewing) TrainingMarker.setMode(null);
             this.setOverlayVisible(e.target.checked);
@@ -60,11 +64,11 @@ export const ShapeExtractor = {
         this.onMorphRadiusChange();
     },
 
-    samplesChanged() {
+    samplesChanged(message = 'Las muestras han cambiado. Vuelve a calcular la clasificación.') {
         if (!this.computing && !this.shapeConstants) return;
         const wasComputing = this.computing;
         this.reset();
-        el('shapeStatus').textContent = 'Las muestras han cambiado. Vuelve a calcular la clasificación.';
+        el('shapeStatus').textContent = message;
         if (wasComputing && !ProcessingController.busy && !ExportManager.exporting) {
             UIController.updateStatus('Listo', 'ok');
         }
@@ -117,6 +121,7 @@ export const ShapeExtractor = {
             type: 'shape',
             imgData: { width: originalData.width, height: originalData.height, data: bufferCopy },
             regions: TrainingMarker.regions,
+            multiSupport: el('multiSupport').checked,
             sampleRevision: this.sampleRevision,
             version: ProcessingController.imageVersion
         }, [bufferCopy.buffer]);
@@ -129,6 +134,12 @@ export const ShapeExtractor = {
         el('calcShapeBtn').disabled = false;
 
         if (data.error) {
+            if (data.code === 'small-support') {
+                const message = 'Cada muestra de roca necesita al menos 9 píxeles. Amplía la marca o desactiva Soporte multicolor.';
+                el('shapeStatus').textContent = message;
+                UIController.updateStatus(message, 'warn');
+                return;
+            }
             UIController.updateStatus("No se pudo clasificar la imagen: " + data.error, "error");
             return;
         }
@@ -297,23 +308,26 @@ export const ShapeExtractor = {
 
     suffixedFileName(extension, suffix) {
         const full = ExportManager.getFileName(extension);
+        const count = this.shapeConstants?.classes.soporte.profiles?.length;
         if (suffix !== 'probabilidad') {
             suffix += '_umbral' + Math.round(this.threshold * 100);
             if (this.cleanupEnabled) suffix += '_radio' + this.morphRadius;
         }
+        if (count) suffix += '_multicolor' + count;
         return full.replace(new RegExp('\\.' + extension + '$'), '_' + suffix + '.' + extension);
     },
 
     async exportProbability() {
         if (!this.shapeConstants || !UIController.sourceBlob) return;
         try {
+            const name = this.suffixedFileName('png', 'probabilidad');
             UIController.updateStatus("Exportando el mapa de probabilidad", "busy", { toast: true });
             const blob = await ProcessingController.exportFullResolution({
                 blob: UIController.sourceBlob,
                 kind: 'shape_probability',
                 shapeConstants: this.shapeConstants
             });
-            ExportManager.downloadBlob(blob, this.suffixedFileName('png', 'probabilidad'));
+            ExportManager.downloadBlob(blob, name);
             UIController.updateStatus("Exportado", "ok", { toast: true });
         } catch (err) {
             UIController.updateStatus("No se pudo exportar el mapa de probabilidad: " + (err.message || err), "error");

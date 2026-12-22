@@ -1,6 +1,26 @@
 // Cada fila usa el texto fuente en español y las traducciones en el orden de languages.
 export const languages = ['en', 'gl', 'pt', 'ca', 'fr', 'it', 'de'];
 export const messages = {
+    "Soporte multicolor": ["Multicolour rock","Soporte multicolor","Suporte multicolor","Suport multicolor","Support multicolore","Supporto multicolore","Mehrfarbiger Untergrund"],
+    "Experimental. Marca cada tono de roca por separado, incluidas las sombras. Con una sola marca se usa el método clásico. Puede perderse pintura de color similar.": [
+        "Experimental. Mark each rock tone separately, including shadows. One mark uses the classic method. Similar paint colours may be missed.",
+        "Experimental. Marca cada ton de rocha por separado, incluídas as sombras. Cunha soa marca úsase o método clásico. Pode perderse pintura de cor semellante.",
+        "Experimental. Marque cada tom da rocha em separado, incluindo as sombras. Com uma só marca usa-se o método clássico. Pode perder-se pintura de cor semelhante.",
+        "Experimental. Marca cada to de roca per separat, incloses les ombres. Amb una sola marca es fa servir el mètode clàssic. Es pot perdre pintura de color semblant.",
+        "Expérimental. Marquez chaque teinte de roche séparément, y compris les ombres. Une seule marque utilise la méthode classique. La peinture de teinte similaire peut passer inaperçue.",
+        "Sperimentale. Segna separatamente ogni tonalità della roccia, comprese le ombre. Con un solo segno si usa il metodo classico. La pittura di colore simile potrebbe sfuggire.",
+        "Experimentell. Jeden Gesteinston einschließlich Schatten separat markieren. Bei nur einer Markierung gilt die klassische Methode. Ähnlich gefärbte Malerei kann übersehen werden."
+    ],
+    "Ha cambiado el método. Vuelve a calcular la clasificación.": ["Method changed. Run classification again.","Cambiou o método. Volve calcular a clasificación.","O método mudou. Volte a calcular a classificação.","El mètode ha canviat. Torna a calcular la classificació.","La méthode a changé. Relancez la classification.","Il metodo è cambiato. Ripeti la classificazione.","Methode geändert. Klassifizierung erneut starten."],
+    "Cada muestra de roca necesita al menos 9 píxeles. Amplía la marca o desactiva Soporte multicolor.": [
+        "Each rock sample needs at least 9 pixels. Enlarge the mark or turn off Multicolour rock.",
+        "Cada mostra de rocha precisa polo menos 9 píxeles. Amplía a marca ou desactiva Soporte multicolor.",
+        "Cada amostra de rocha requer pelo menos 9 píxeis. Aumente a marca ou desative Suporte multicolor.",
+        "Cada mostra de roca necessita almenys 9 píxels. Amplia la marca o desactiva Suport multicolor.",
+        "Chaque échantillon de roche nécessite au moins 9 pixels. Agrandissez la marque ou désactivez Support multicolore.",
+        "Ogni campione di roccia richiede almeno 9 pixel. Ingrandisci il segno o disattiva Supporto multicolore.",
+        "Jede Gesteinsprobe benötigt mindestens 9 Pixel. Markierung vergrößern oder Mehrfarbiger Untergrund deaktivieren."
+    ],
     "Revisión manual": ["Manual review","Revisión manual","Revisão manual","Revisió manual","Révision manuelle","Revisione manuale","Manuelle Prüfung"],
     "Delimita la figura con un rectángulo. Añade con el pincel o borra. Las adiciones se ven en ámbar. Solo cambia el PNG revisado.": [
         "Frame the figure with a rectangle. Brush in or erase areas. Additions appear in amber. Only the reviewed PNG changes.",
