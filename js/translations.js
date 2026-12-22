@@ -1,6 +1,30 @@
 // Cada fila usa el texto fuente en español y las traducciones en el orden de languages.
 export const languages = ['en', 'gl', 'pt', 'ca', 'fr', 'it', 'de'];
 export const messages = {
+    "Revisión manual": ["Manual review","Revisión manual","Revisão manual","Revisió manual","Révision manuelle","Revisione manuale","Manuelle Prüfung"],
+    "Delimita la figura con un rectángulo. Añade con el pincel o borra. Las adiciones se ven en ámbar. Solo cambia el PNG revisado.": [
+        "Frame the figure with a rectangle. Brush in or erase areas. Additions appear in amber. Only the reviewed PNG changes.",
+        "Delimita a figura cun rectángulo. Engade co pincel ou borra. Os engadidos vense en ámbar. Só cambia o PNG revisado.",
+        "Delimite a figura com um retângulo. Adicione com o pincel ou apague. As adições surgem a âmbar. Só muda o PNG revisto.",
+        "Delimita la figura amb un rectangle. Afegeix amb el pinzell o esborra. Els afegits es veuen en ambre. Només canvia el PNG revisat.",
+        "Délimitez la figure avec un rectangle. Ajoutez au pinceau ou effacez. Les ajouts apparaissent en ambre. Seul le PNG révisé change.",
+        "Delimita la figura con un rettangolo. Aggiungi con il pennello o cancella. Le aggiunte appaiono in ambra. Cambia solo il PNG rivisto.",
+        "Figur mit einem Rechteck eingrenzen. Mit dem Pinsel ergänzen oder löschen. Ergänzungen erscheinen bernsteinfarben. Nur die überarbeitete PNG-Datei ändert sich."
+    ],
+    "Delimitar figura": ["Frame figure","Delimitar figura","Delimitar figura","Delimita la figura","Délimiter la figure","Delimita figura","Figur eingrenzen"],
+    "Añadir": ["Add","Engadir","Adicionar","Afegeix","Ajouter","Aggiungi","Hinzufügen"],
+    "Borrar": ["Erase","Borrar","Apagar","Esborra","Effacer","Cancella","Löschen"],
+    "Ver calco revisado": ["Show reviewed tracing","Ver calco revisado","Ver decalque revisto","Mostra el calc revisat","Voir le relevé révisé","Mostra il ricalco rivisto","Überarbeitete Durchzeichnung anzeigen"],
+    "Deshacer retoque": ["Undo edit","Desfacer retoque","Anular retoque","Desfés el retoc","Annuler la retouche","Annulla ritocco","Bearbeitung rückgängig machen"],
+    "Calco revisado (.png)": ["Reviewed tracing (.png)","Calco revisado (.png)","Decalque revisto (.png)","Calc revisat (.png)","Relevé révisé (.png)","Ricalco rivisto (.png)","Überarbeitete Durchzeichnung (.png)"],
+    "Exportaciones automáticas": ["Automatic results","Exportacións automáticas","Exportações automáticas","Exportacions automàtiques","Exports automatiques","Esportazioni automatiche","Automatische Ergebnisse"],
+    "Información de la imagen": ["Image information","Información da imaxe","Informação da imagem","Informació de la imatge","Informations sur l’image","Informazioni sull’immagine","Bildinformationen"],
+    "Rectángulo": ["Rectangle","Rectángulo","Retângulo","Rectangle","Rectangle","Rettangolo","Rechteck"],
+    "Pincel": ["Brush","Pincel","Pincel","Pinzell","Pinceau","Pennello","Pinsel"],
+    "Diámetro del pincel": ["Brush diameter","Diámetro do pincel","Diâmetro do pincel","Diàmetre del pinzell","Diamètre du pinceau","Diametro del pennello","Pinseldurchmesser"],
+    "Deshacer muestra": ["Undo sample","Desfacer mostra","Anular amostra","Desfés la mostra","Annuler le dernier échantillon","Annulla campione","Letzte Probe entfernen"],
+    "Mostrar muestras": ["Show samples","Mostrar mostras","Mostrar amostras","Mostra les mostres","Afficher les échantillons","Mostra campioni","Proben anzeigen"],
+    "Opacidad del mapa": ["Map opacity","Opacidade do mapa","Opacidade do mapa","Opacitat del mapa","Opacité de la carte","Opacità della mappa","Deckkraft der Karte"],
     "Anotaciones": ["Annotations","Anotacións","Anotações","Anotacions","Annotations","Annotazioni","Anmerkungen"],
     "Punto": ["Point","Punto","Ponto","Punt","Point","Punto","Punkt"],
     "Zona": ["Area","Zona","Zona","Zona","Zone","Zona","Bereich"],

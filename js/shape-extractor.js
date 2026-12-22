@@ -21,6 +21,8 @@ import { UIController } from './ui-controller.js';
 import { ProcessingController } from './processing-controller.js';
 import { TrainingMarker } from './training-marker.js';
 import { ExportManager } from './export-manager.js';
+import { TraceTools } from './trace-tools.js';
+import { reviewRows } from './trace-geometry.js';
 
 export const ShapeExtractor = {
     shapeConstants: null,
@@ -43,7 +45,11 @@ export const ShapeExtractor = {
 
     init() {
         el('calcShapeBtn').addEventListener('click', () => this.compute());
-        el('shapeOverlayToggle').addEventListener('change', (e) => this.setOverlayVisible(e.target.checked));
+        el('shapeOverlayToggle').addEventListener('change', (e) => {
+            if (TraceTools.reviewing) TrainingMarker.setMode(null);
+            this.setOverlayVisible(e.target.checked);
+            TrainingMarker.redraw();
+        });
         el('shapeThreshold').addEventListener('input', () => this.onThresholdChange());
         el('exportShapeProbBtn').addEventListener('click', () => this.exportProbability());
         el('exportShapeSilhouetteBtn').addEventListener('click', () => this.exportSilhouette());
@@ -65,6 +71,9 @@ export const ShapeExtractor = {
     },
 
     reset() {
+        if (TraceTools.reviewing) TrainingMarker.setMode(null);
+        if (el('traceReview')) el('traceReview').disabled = true;
+        el('trainingOverlay')?.querySelector('.clip-box')?.remove();
         this.sampleRevision++;
         this.shapeConstants = null;
         this.probability = null;
@@ -96,6 +105,7 @@ export const ShapeExtractor = {
         }
         if (this.computing) return;
         this.computing = true;
+        TrainingMarker.setMode(null);
         el('calcShapeBtn').disabled = true;
         UIController.updateStatus("Clasificando pintura y soporte", "busy");
 
@@ -142,6 +152,8 @@ export const ShapeExtractor = {
         ['exportShapeProbBtn', 'exportShapeSilhouetteBtn', 'exportShapeContourBtn'].forEach(id => { el(id).disabled = false; });
         el('shapeOverlayToggle').disabled = false;
         el('shapeOverlayToggle').checked = true;
+        el('traceReview').disabled = false;
+        TrainingMarker.redraw();
         el('morphCleanupToggle').disabled = false;
         this.cleanedMask = null;
         if (this.cleanupEnabled) this.computeCleanedMask();
@@ -250,6 +262,7 @@ export const ShapeExtractor = {
         const ctx = canvas.getContext('2d');
         const imgData = ctx.createImageData(this.width, this.height);
         const out = imgData.data;
+        const reviewing = TraceTools.visible;
 
         // Con la limpieza activada se muestra la máscara ya recortada y
         // limpia (0/255), para poder ver de un vistazo qué motas ha
@@ -269,7 +282,14 @@ export const ShapeExtractor = {
                 const p = prob[i];
                 const d = i * 4;
                 out[d] = 98; out[d + 1] = 201; out[d + 2] = 191; // mismo acento cian de la interfaz
-                out[d + 3] = (p >= t) ? Math.round(90 + (p / 255) * 140) : Math.round((p / 255) * 55);
+                out[d + 3] = (p >= t) ? Math.round(90 + (p / 255) * 140) : reviewing ? 0 : Math.round((p / 255) * 55);
+            }
+        }
+        if (reviewing) {
+            const apply = reviewRows(TraceTools.edits, this.width, this.height);
+            for (let y=0; y<this.height; y++) {
+                const row = out.subarray(y*this.width*4, (y+1)*this.width*4);
+                apply(row, y, true);
             }
         }
         ctx.putImageData(imgData, 0, 0);
@@ -300,14 +320,15 @@ export const ShapeExtractor = {
         }
     },
 
-    async exportSilhouette() {
+    async exportSilhouette(edits = null) {
         if (!this.shapeConstants || !UIController.sourceBlob) return;
         try {
-            const name = this.suffixedFileName('png', 'silueta');
+            const name = this.suffixedFileName('png', edits ? 'calco_revisado' : 'silueta');
             UIController.updateStatus("Exportando la silueta recortada", "busy", { toast: true });
             const blob = await ProcessingController.exportFullResolution({
                 blob: UIController.sourceBlob,
                 kind: 'shape_silhouette',
+                edits,
                 shapeConstants: this.shapeConstants,
                 shapeThreshold: this.threshold,
                 cleanupEnabled: this.cleanupEnabled,

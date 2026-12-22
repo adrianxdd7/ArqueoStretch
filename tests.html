@@ -36,6 +36,7 @@ import { fLab, fLabInv, xyz2rgbVal, spaceParams, MODE_YUV, MODE_YXX, MODE_RGB } 
 import { buildLevelsLut } from './worker/stretch.js';
 import { readAnalysis, scaleRegion } from './js/analysis-parameters.js';
 import { computeShapeConstants, pigmentProbability } from './worker/shape-classifier.js';
+import { brushRows, sampleRects } from './js/trace-geometry.js';
 import { translate } from './js/language.js';
 import { languages, messages } from './js/translations.js';
 import { gridColumns } from './js/layout.js';
@@ -272,6 +273,56 @@ async function workerTest(name, fn, url = './worker.js?isolated=1') {
 }
 
 const imgData = { data: rgba, width, height };
+test('Pincel: un solo peso por píxel del trazo, incluso al volver atrás o cambiar de escala', () => {
+    const points = [{x:.1,y:.3},{x:.9,y:.7},{x:.1,y:.3}];
+    for (const w of [50,100]) {
+        const stroke = { diameter:.1, points };
+        const rows = brushRows(stroke, w, w);
+        const rects = sampleRects([stroke],w,w);
+        let count = 0;
+        for (let y=0;y<w;y++) for (let x=0;x<w;x++) {
+            const u=(x+.5)/w-.1, v=(y+.5)/w-.3;
+            const t=Math.max(0,Math.min(1,(.8*u+.4*v)/.8));
+            const inside=Math.hypot(u-t*.8,v-t*.4) <= .05;
+            const hits=(rows.get(y)||[]).filter(([a,b])=>x>=a && x<b);
+            assert(hits.length===Number(inside), 'Píxel incorrecto o duplicado');
+            count+=Number(inside);
+        }
+        assert(count===rects.reduce((sum,r)=>sum+r.w*r.h,0));
+    }
+});
+
+await workerTest('Calco revisado: limitar, añadir y borrar sin cambiar el automático ni su limpieza', async worker => {
+    const dot = (x,y) => ({ diameter:4/width, points:[{ x:x/width,y:y/height }] });
+    const samples = { pintura:[dot(3,3)], soporte:[dot(9,3)] };
+    const result = await send(worker, { type:'shape', imgData, regions:samples });
+    assert(result.shapeConstants.nPintura===36 && result.shapeConstants.nUnknown===36);
+    const canvas = new OffscreenCanvas(width,height);
+    canvas.getContext('2d').putImageData(new ImageData(rgba,width,height),0,0);
+    const blob = await canvas.convertToBlob();
+    const edits = [
+        {mode:'clip',points:[{x:1,y:1},{x:1/width,y:0}]},
+        {mode:'erase',...dot(3,3)}, {mode:'add',...dot(9,3)}
+    ];
+    for (const cleanupEnabled of [false,true]) {
+        const job = {type:'export',kind:'shape_silhouette',blob,shapeConstants:result.shapeConstants,
+            shapeThreshold:.5, cleanupEnabled, morphRadius:1, previewWidth:width};
+        const exportPixels = async options => {
+            const bitmap = await createImageBitmap((await send(worker,options)).blob);
+            try { return pixels(bitmap); } finally { bitmap.close(); }
+        };
+        const raw = await exportPixels(job);
+        const revised = await exportPixels({...job,edits});
+        for (const [x,expected] of [[0,0],[3,0],[5,255],[9,255],[14,0]]) {
+            const i = (width*3+x)*4;
+            assert(revised[i+3]===expected, 'Alfa revisado en x=' + x);
+            if (expected) assert(revised[i]===rgba[i], 'Se modificó el color original');
+        }
+        const same = await exportPixels(job);
+        assert(raw.every((v,i)=>v===same[i]), 'Se alteró el calco automático');
+    }
+});
+
 await workerTest("Siluetas con y sin apertura, mapa PNG y colores sin clasificar", async worker => {
     const { shapeConstants } = await send(worker, { type: 'shape', imgData, regions });
     assert(shapeConstants.nUnknown === 36 && shapeConstants.nPintura === 36);
@@ -515,19 +566,21 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
             assert($('previewActual').textContent === `${w} × ${h}`, 'Tamaño de vista previa');
             assert($('telResolution').textContent === `${W} × ${H} (1.9 Mpx)`, 'Resolución de la fuente');
         };
-        test('Ficha compacta en la esquina inferior izquierda, sin interceptar el visor', () => {
+        test('Ficha y selector de calidad junto al zoom, fuera de la fotografía', () => {
             assert(doc.querySelectorAll('#readout').length === 1);
-            assert(doc.querySelector('#scene #viewerInfo #readout #previewActual') === $('previewActual'));
+            assert(doc.querySelector('#tools #viewerInfo #readout #previewActual') === $('previewActual'));
+            const compact = !!$('infoToggle').getClientRects().length;
+            if (compact) $('infoToggle').click();
             const scene = $('scene').getBoundingClientRect();
             const box = $('viewerInfo').getBoundingClientRect();
-            assert(box.left >= scene.left && box.left - scene.left <= 16);
-            assert(box.bottom <= scene.bottom && scene.bottom - box.bottom <= 16);
-            assert(box.width < 340 && box.height < 60 && box.right <= scene.right);
-            assert(win.getComputedStyle($('viewerInfo')).pointerEvents === 'none');
+            assert($('tools').getBoundingClientRect().top >= scene.bottom);
+            assert(box.width > 0 && box.right <= scene.right);
+            assert($('quickQuality').value === 'baja' && $('quickQuality').options.length === 5);
             assert($('previewActual').getClientRects().length, 'Faltan dimensiones de la vista reducida');
             assert($('previewInfo').getClientRects().length && $('telSize').textContent !== '—');
             assert($('adjustments').contains($('previewQuality')));
             checkPreview('Rápida', lowW, lowH);
+            if (compact) $('infoToggle').click();
         });
 
         // 2. Importar JSON con constantes conocidas (identidad) y ROI
@@ -644,6 +697,7 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         await waitFor(() => $('pixelView').getAttribute('aria-pressed') === 'true', 'modo 1:1 activo');
         const after1to1 = await exportParams();
         checkPreview('Original', W, H);
+        assert($('quickQuality').value === 'native', 'Selector rápido sin sincronizar');
         assert(!$('previewActual').getClientRects().length, 'Dimensiones duplicadas en Original');
         assert(after1to1.annotations?.items[0].a.x === W/2 + 1, 'Anotación desplazada en 1:1');
         assertIdentityConstants(after1to1, 'tras pulsar 1:1');
@@ -651,10 +705,11 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         assertOverlayMatchesRoi(origRoi, 'en 1:1');
 
         // 4. Cambiar resolución de vista previa de nuevo a 'baja': conserva constantes y ROI sin deriva
-        $('previewQuality').value = 'baja';
-        $('previewQuality').dispatchEvent(new win.Event('change', { bubbles: true }));
+        $('quickQuality').value = 'baja';
+        $('quickQuality').dispatchEvent(new win.Event('change', { bubbles: true }));
         await waitReady(lowW, lowH);
         const afterBackLow = await exportParams();
+        assert($('previewQuality').value === 'baja', 'Selector de Ajustes sin sincronizar');
         checkPreview('Rápida', lowW, lowH);
         await asyncTest('Anotaciones sin deriva al cambiar de resolución y sin cambios al tratamiento', async () => {
             assert(JSON.stringify(afterBackLow.annotations) === JSON.stringify(after1to1.annotations));
@@ -1073,7 +1128,7 @@ if (crossOriginIsolated && 'serviceWorker' in navigator) {
         for (const path of ['index.html', 'tests.html', 'app.js', 'worker.js?isolated=1',
             'worker/proofs.js?isolated=1', 'worker/structural-filters.js', 'worker/morphology.js',
             'js/webgl-pipeline.js', 'js/shape-extractor.js', 'worker/photo-import.js', 'worker/tiff-writer.js',
-            'js/annotations.js', 'js/annotation-layer.js',
+            'js/annotations.js', 'js/annotation-layer.js', 'js/trace-tools.js', 'js/trace-geometry.js',
             'vendor/raw/libraw.js', 'vendor/raw/libraw.wasm']) {
             assert((await cache.match('./' + path))?.ok, 'Falta en caché: ' + path);
         }

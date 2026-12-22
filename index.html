@@ -197,7 +197,12 @@
                 </span>
                 <span class="readout__item">px <b id="telResolution">—</b></span>
                 <span class="readout__item">archivo <b id="telSize">—</b></span>
-                <span class="readout__item hidden" id="previewInfo">Vista previa <b id="telQuality"></b> <b id="previewActual"></b></span>
+                <span class="readout__item hidden" id="previewInfo">Vista previa
+                    <span class="quick-quality"><b id="telQuality"></b>
+                        <select id="quickQuality" aria-label="Resolución de trabajo"></select>
+                    </span>
+                    <b id="previewActual"></b>
+                </span>
             </div>
 
             <div class="splitter--v" id="resizerV" role="separator" aria-orientation="horizontal" aria-label="Ajustar la altura del visor" tabindex="0" aria-valuemin="120" aria-valuemax="2000"></div>
@@ -644,13 +649,14 @@
 
                 <div class="field">
                     <span class="field__label">Entrenamiento por zonas</span>
-                    <p class="field__hint">
-                        Marca varias zonas pequeñas y representativas de cada clase
-                        arrastrando sobre la imagen, como al dibujar la zona de cálculo.
-                        Cuantas más zonas y más representativas de la variación real
-                        (sombras, distintos tonos de roca, distintos grosores de
-                        pigmento), mejor separa el clasificador.
-                    </p>
+                    <div class="btn-group trace-switch">
+                        <button class="btn btn--sm" type="button" id="sampleRect" aria-pressed="true">Rectángulo</button>
+                        <button class="btn btn--sm" type="button" id="sampleBrush" aria-pressed="false">Pincel</button>
+                    </div>
+                    <div class="field hidden" id="brushPanel">
+                        <label class="field__label" for="brushSize">Diámetro del pincel <output id="brushSizeValue" for="brushSize">16 px</output></label>
+                        <input class="range" type="range" min="5" max="120" value="16" id="brushSize">
+                    </div>
                     <div class="btn-group">
                         <button class="btn btn--sm" id="markPaintBtn" type="button" aria-pressed="false">
                             <svg class="icon" aria-hidden="true"><use href="#i-crop"/></svg>
@@ -665,6 +671,7 @@
                         <div class="stat"><span class="stat__key">PINTURA</span><span class="stat__val" id="paintRegionCount">0 zonas</span></div>
                         <div class="stat"><span class="stat__key">SOPORTE</span><span class="stat__val" id="supportRegionCount">0 zonas</span></div>
                     </div>
+                    <button class="btn btn--sm" id="undoSample" type="button" disabled>Deshacer muestra</button>
                     <button class="btn btn--sm btn--danger" id="clearTrainingBtn" type="button">
                         <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>
                         Borrar zonas marcadas
@@ -684,6 +691,11 @@
                     <input type="checkbox" id="shapeOverlayToggle" disabled>
                     <span>Ver mapa de probabilidad sobre la imagen</span>
                 </label>
+                <div class="field">
+                    <label class="field__label" for="traceOpacity">Opacidad del mapa <output id="traceOpacityValue" for="traceOpacity">100 %</output></label>
+                    <input class="range" id="traceOpacity" type="range" min="0" max="100" value="100">
+                    <label class="check"><input type="checkbox" id="showSamples" checked><span>Mostrar muestras</span></label>
+                </div>
 
                 <div class="slider-block">
                     <div class="slider-block__head">
@@ -721,8 +733,26 @@
 
                 <hr class="divider">
 
+                <fieldset class="field" id="traceReview" disabled>
+                    <legend class="field__label">Revisión manual</legend>
+                    <p class="field__hint">Delimita la figura con un rectángulo. Añade con el pincel o borra. Las adiciones se ven en ámbar. Solo cambia el PNG revisado.</p>
+                    <button class="btn btn--sm" type="button" id="clipTrace" aria-pressed="false">Delimitar figura</button>
+                    <div class="btn-group">
+                        <button class="btn btn--sm" type="button" id="addTrace" aria-pressed="false">Añadir</button>
+                        <button class="btn btn--sm" type="button" id="eraseTrace" aria-pressed="false">Borrar</button>
+                    </div>
+                    <label class="field__label" for="editSize">Diámetro del pincel <output id="editSizeValue" for="editSize">16 px</output></label>
+                    <input class="range" type="range" min="1" max="120" value="16" id="editSize">
+                    <label class="check"><input type="checkbox" id="showReview"><span>Ver calco revisado</span></label>
+                    <button class="btn btn--sm" type="button" id="undoTrace" disabled>Deshacer retoque</button>
+                    <button class="btn btn--confirm" type="button" id="saveReview" disabled>
+                        <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+                        Calco revisado (.png)
+                    </button>
+                </fieldset>
+                <hr class="divider">
                 <div class="field">
-                    <span class="field__label">Exportar</span>
+                    <span class="field__label">Exportaciones automáticas</span>
                     <div class="btn-group" style="flex-direction:column;align-items:stretch;gap:8px">
                         <button class="btn btn--sm" id="exportShapeProbBtn" type="button" disabled>
                             <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
@@ -862,18 +892,19 @@
                         <button class="tool" id="stopCamera">Cancelar</button>
                         <button class="tool primary" id="snap"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Capturar</button>
                     </div>
-                    <div class="viewer-corner">
-                        <button id="minimap" type="button" aria-label="Minimapa" title="Arrastra el marco para moverte por la foto" hidden>
-                            <canvas id="mapPhoto" aria-hidden="true"></canvas><span id="mapFrame"></span>
-                        </button>
-                        <div id="viewerInfo"></div>
-                    </div>
+                    <button id="minimap" type="button" aria-label="Minimapa" title="Arrastra el marco para moverte por la foto" hidden>
+                        <canvas id="mapPhoto" aria-hidden="true"></canvas><span id="mapFrame"></span>
+                    </button>
                     <div id="labels"><b id="originalCode">Original</b><b id="activeCode"></b></div>
                     <div id="divider" role="slider" tabindex="0" aria-label="División entre original y realce"
                          aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span>‹ ›</span></div>
                     <div id="lens"></div>
                 </div>
                 <div id="tools">
+                    <div id="infoSlot">
+                        <button class="tool glass" id="infoToggle" type="button" aria-expanded="false" aria-controls="viewerInfo" aria-label="Información de la imagen" title="Información de la imagen"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></button>
+                        <div id="viewerInfo"></div>
+                    </div>
                     <div id="zoomSlot"></div>
                     <button class="tool" id="pixelView" aria-label="Un píxel de la foto por píxel de pantalla" title="Ver píxeles originales">1:1</button>
                     <div class="glass" id="actions">

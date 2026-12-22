@@ -5,7 +5,9 @@ Este registro comienza con la base pública 0.16.1; no reconstruye artificialmen
 ## 0.19.0 — en revisión
 
 - La pestaña muestra «ArqueoStretch» en todos los idiomas. El icono de bienvenida conserva el contorno de la imagen sin el borde claro superpuesto.
-- Ficha compacta en la esquina inferior izquierda del visor, con estado, dimensiones, megapíxeles, peso y calidad de vista previa. Muestra las dimensiones de trabajo cuando se reduce la vista. Se oculta al marcar muestras, seleccionar una zona o dibujar anotaciones. El selector sigue en Ajustes.
+- Ficha compacta a la izquierda del zoom, fuera de la fotografía. Incluye un selector de calidad sincronizado con Ajustes y 1:1. En pantallas estrechas y en Comparar se abre desde el botón de información de la barra inferior.
+- Calco experimental. Se puede marcar pintura y soporte con pincel o rectángulo, deshacer la última muestra, ocultar las marcas y regular la opacidad. La revisión manual permite delimitar una figura, añadir y borrar áreas y descargar un PNG independiente a resolución completa.
+- La revisión 0.19.0-rc.2 utiliza una caché propia. La entrada `actualizar.html` comprueba la actualización antes de abrir la aplicación.
 - Calco experimental. Al añadir o borrar muestras se descartan el mapa y la limpieza anteriores, incluidas las respuestas pendientes. Las tres exportaciones de calco se habilitan de nuevo al recalcular. Se conserva el método de clasificación.
 
 ## 0.18.0 — en revisión

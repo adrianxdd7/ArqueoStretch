@@ -16,12 +16,14 @@ La suite en tests.html incluye matemáticas, traducciones y layout, CRC/PNG, cla
 
 ## Regresión de 0.19.0
 
-Se esperan **51 pruebas** con WebGL2, aislamiento y service worker. Repetir sin conexión tras la primera carga.
+Se esperan **53 pruebas** con WebGL2, aislamiento y service worker. Repetir sin conexión tras la primera carga.
 
 1. Comprobar el icono sin líneas claras, la pestaña «ArqueoStretch» en los ocho idiomas y la ausencia de datos en la bienvenida del estudio.
 2. Abrir una foto de más de 1,2 Mpx. Cambiar de Rápida a 1:1 y volver. Las dimensiones de la vista deben seguir al lienzo, mientras que los datos del original permanecen iguales. Si el dispositivo limita Original, debe leerse «Reducida».
-3. Revisar la ficha inferior izquierda en escritorio y en móvil vertical y horizontal. Ampliar y arrastrar el minimapa, alternar entre Realce, Comparar, Calco y diseño clásico, y ocultar los controles. Comprobar que los avisos largos no desplazan la ROI al importar un JSON.
+3. En escritorio, cambiar de calidad desde la ficha a la izquierda del zoom y comprobar el selector de Ajustes. En el móvil, abrir la ficha con el botón inferior de información y repetir. Probar Realce, Comparar, Calco, diseño clásico, minimapa y pantalla limpia.
 4. Calcular un calco y añadir una muestra. Verificar que se retiran el mapa y las opciones de exportación hasta recalcular. Borrar las muestras durante el cálculo y comprobar que la respuesta tardía no reactiva el calco anterior.
+5. Con ratón y pantalla táctil, elegir el pincel y marcar ambas clases. Ocultar las muestras y regular la opacidad. Exportar una silueta automática, delimitar la figura, añadir y borrar trazos. Comparar el alfa del PNG revisado y de la silueta automática. Volver a exportar la automática y comprobar la identidad de los píxeles. Deshacer y repetir con limpieza activada.
+6. Con una instalación previa en el mismo origen, abrir `actualizar.html`. Verificar la versión 0.19.0-rc.2, volver a abrir sin red y comprobar que la ficha está fuera de la foto.
 
 ## Regresión de 0.18.0
 

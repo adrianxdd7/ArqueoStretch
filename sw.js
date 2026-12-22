@@ -54,6 +54,8 @@ const ASSETS = [
     './js/processing-controller.js',
     './js/export-manager.js',
     './js/shape-extractor.js',
+    './js/trace-tools.js',
+    './js/trace-geometry.js',
     './js/ui-controller.js',
     './worker.js?isolated=1',
     './worker/linalg.js',

@@ -43,6 +43,17 @@ export function initStudio() {
     el('captureBtn').setAttribute('aria-label', 'Usar la cámara');
     el('uploadInput').setAttribute('aria-label', 'Abrir fotografía');
     mountControls(setView, closePanel);
+    const info = el('infoToggle');
+    info.onclick = () => info.setAttribute('aria-expanded', String(info.getAttribute('aria-expanded') !== 'true'));
+    document.addEventListener('pointerdown', e => {
+        if (!el('infoSlot').contains(e.target)) info.setAttribute('aria-expanded', 'false');
+    });
+    el('infoSlot').addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || info.getAttribute('aria-expanded') !== 'true') return;
+        e.stopPropagation();
+        info.setAttribute('aria-expanded', 'false');
+        info.focus();
+    });
     initProofs();
     setupAppearance();
     setupPanels();

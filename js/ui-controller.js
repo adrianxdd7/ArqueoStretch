@@ -204,7 +204,7 @@ export const UIController = {
         ResizerController.init();
         RoiSelector.init();
         ShapeExtractor.init();
-        TrainingMarker.init(() => ShapeExtractor.samplesChanged());
+        TrainingMarker.init(ShapeExtractor);
         this.setupEventListeners();
         this.switchUIMode(false);
         this.offscreenCanvas = document.createElement('canvas');
@@ -214,6 +214,12 @@ export const UIController = {
         const nativeMP = matchMedia('(pointer: coarse)').matches ? 12 : this.QUALITY_LEVELS.native / 1000000;
         el('previewQuality').querySelector('[value=native]').textContent = 'Original · hasta ' + nativeMP + ' Mpx';
         el('previewQuality').value = this.getPreviewQuality();
+        const quick = el('quickQuality');
+        for (const option of el('previewQuality').options) quick.add(option.cloneNode(true));
+        quick.onchange = () => {
+            el('previewQuality').value = quick.value;
+            el('previewQuality').dispatchEvent(new Event('change', { bubbles:true }));
+        };
         this.updatePreviewReadout(0, 0);
 
         el('videoPreview').classList.add('hidden');
@@ -940,6 +946,7 @@ export const UIController = {
             const sx = w / previous.width, sy = h / previous.height;
             for (const regions of Object.values(TrainingMarker.regions)) {
                 for (const region of regions) {
+                    if (region.points) continue; // El pincel ya está en coordenadas relativas.
                     region.x = Math.min(w - 1, Math.round(region.x * sx));
                     region.y = Math.min(h - 1, Math.round(region.y * sy));
                     region.w = Math.min(w - region.x, Math.max(1, Math.round(region.w * sx)));
@@ -1034,6 +1041,9 @@ export const UIController = {
             native: fullSize ? 'Original' : 'Reducida'
         };
         const quality = this.getPreviewQuality();
+        this.lastPreviewQuality = quality;
+        el('quickQuality').disabled = !this.sourceBlob;
+        el('quickQuality').value = quality;
         el('previewInfo').classList.toggle('full-size', fullSize && quality === 'native');
         el('telQuality').textContent = labels[quality];
         el('previewActual').textContent = `${w} × ${h}`;
@@ -1047,16 +1057,20 @@ export const UIController = {
     async reloadPreview() {
         const source = this.sourceBlob;
         if (!source) {
-            this.updatePreviewReadout(0, 0);
+            if (!this.currentOriginalData) this.updatePreviewReadout(0, 0);
             return;
         }
+        const revision = this.previewRevision = (this.previewRevision || 0) + 1;
         this.updateStatus("Cambiando la resolución de trabajo", "busy");
         try {
             const bitmap = await createImageBitmap(source, { imageOrientation: 'from-image' });
-            if (source !== this.sourceBlob) { bitmap.close(); return; }
+            if (source !== this.sourceBlob || revision !== this.previewRevision) { bitmap.close(); return; }
             this.reloadingSameImage = true;
             this.loadBitmapIntoPipeline(bitmap, source);
         } catch (err) {
+            if (source !== this.sourceBlob || revision !== this.previewRevision) return;
+            el('previewQuality').value = el('quickQuality').value = this.lastPreviewQuality;
+            this.setPreviewQuality(this.lastPreviewQuality);
             this.updateStatus("No se pudo volver a abrir la imagen con la nueva resolución.", "error");
         } finally {
             this.reloadingSameImage = false;

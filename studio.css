@@ -567,20 +567,17 @@ body[data-view=compare] #studio #rail {
     #studio #liveFilter { max-width:90px; }
 }
 
-/* Navegación sobre la foto completa, fuera del lienzo que se exporta. */
-/* La ficha queda fuera del lienzo transformado y deja pasar los gestos. */
-.viewer-corner {
-    position:absolute; left:12px; bottom:12px; z-index:8;
-    display:flex; flex-direction:column; align-items:flex-start; gap:6px;
-    max-width:calc(100% - 24px); pointer-events:none; user-select:none;
-}
-#viewerInfo {
-    padding:5px 9px; border-radius:9px; background:rgb(8 10 13 / 80%);
-    max-width:100%;
-}
+/* Reserva el extremo izquierdo sin desplazar el zoom cuando hay espacio. */
+.photo-col { container-type:inline-size; }
+#tools { position:relative; }
+body:not([data-view=compare]) #infoSlot,
+body:not([data-view=compare]) #tools::after { flex:1 0 0; content:""; }
+#infoSlot { min-width:max-content; }
+#studio #infoToggle { display:none; }
+#viewerInfo { width:fit-content; padding-left:4px; }
 #viewerInfo .readout {
     display:grid; grid-template-columns:auto auto minmax(0,1fr);
-    gap:1px 10px; padding:0; color:#bfc3c9; letter-spacing:normal;
+    gap:2px 10px; padding:0; color:#bfc3c9; letter-spacing:normal;
     font: 400 .6875rem/1.35 var(--sans); font-variant-numeric:tabular-nums;
 }
 #viewerInfo .readout__item { gap:4px; flex-wrap:wrap; row-gap:0; }
@@ -589,11 +586,24 @@ body[data-view=compare] #studio #rail {
 #viewerInfo #previewInfo { grid-column:1 / -1; justify-content:flex-start; }
 #viewerInfo #previewInfo.full-size #previewActual { display:none; }
 #viewerInfo #previewActual::before { color:inherit; }
-[data-view=compare] .viewer-corner { bottom:52px; }
-#scene:has(.marking-training, #annotationPad:not(.hidden)) #viewerInfo,
-#studio:has(#roiSelectModeBtn[aria-pressed=true]) #viewerInfo { display:none; }
+@container (max-width: 965px) {
+    #studio #infoToggle { display:flex; }
+    #studio #tools::after { display:none; }
+    #studio #infoSlot { flex:none; }
+    #infoToggle[aria-expanded=false] + #viewerInfo { display:none; }
+    #infoSlot #viewerInfo { position:absolute; background:#15171bf7; border-radius:12px; padding:10px; max-width:100%; }
+}
+[data-view=compare] #studio #infoToggle { display:flex; }
+#studio #tools #infoToggle { width:36px; min-height:36px; padding:0; justify-content:center; }
+#infoSlot:has(#infoToggle[aria-expanded=true]) #infoToggle { color:var(--teal-hi); }
+[data-view=compare] #infoToggle[aria-expanded=false] + #viewerInfo { display:none; }
+#infoToggle[aria-expanded=true] + #viewerInfo {
+    left:0; bottom:calc(100% + 6px); z-index:12;
+}
+[data-view=compare] #infoSlot #viewerInfo { position:absolute; background:#15171bf7; border-radius:12px; padding:10px; max-width:calc(100vw - 32px); }
+/* Navegación sobre la foto completa, fuera del lienzo que se exporta. */
 #minimap {
-    position:relative; pointer-events:auto; display:block;
+    position:absolute; bottom:14px; left:14px; z-index:8; display:block;
     padding:0; border:1px solid #ffffff85; border-radius:9px; overflow:hidden;
     touch-action:none; cursor:crosshair; background:#161617;
     box-shadow:0 2px 12px #0007; opacity:.87;
@@ -608,8 +618,7 @@ body[data-view=compare] #studio #rail {
 }
 #minimap:active #mapFrame { cursor:grabbing; }
 @media (max-width:860px), (pointer:coarse) {
-    .viewer-corner { left:8px; bottom:8px; max-width:calc(100% - 16px); }
-    #minimap { border-radius:6px; }
+    #minimap { left:8px; bottom:8px; border-radius:6px; }
     #mapPhoto { max-width:min(94px,21vw); max-height:min(94px,12vh); }
 }
 

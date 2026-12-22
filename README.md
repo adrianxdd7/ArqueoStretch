@@ -137,7 +137,7 @@ filtros en la superficie disponible. **Información** explica cada filtro.
 
 ## Resolución: qué ves y qué exportas
 
-En la esquina inferior izquierda del visor puedes consultar las dimensiones y megapíxeles de la foto, el tamaño del archivo y la calidad de la vista previa. En el diseño clásico estos datos aparecen debajo del visor. Cambia la calidad en **Ajustes → Vista previa**. Si seleccionas **Original** y el dispositivo necesita reducir la imagen, la ficha indica **Reducida** y muestra los píxeles que se están usando.
+A la izquierda del zoom, debajo de la foto, puedes consultar las dimensiones, los megapíxeles y el tamaño del archivo. Pulsa el nombre de la calidad para cambiarla ahí mismo o usa **Ajustes → Vista previa**. En pantallas estrechas y en Comparar, abre la ficha con el botón de información de la barra inferior. Si seleccionas **Original** y el dispositivo necesita reducir la imagen, la ficha indica **Reducida** y muestra los píxeles que se están usando.
 
 En escritorio se selecciona **Original** por defecto. **1:1** carga la resolución original si cabe y muestra cada
 píxel de la fotografía en un píxel físico de pantalla. Vuelve a pulsar para
@@ -259,7 +259,12 @@ La casilla de GPS también se aplica al JSON guardado desde Anotaciones.
 
 En **Extraer forma**, marca varios ejemplos de pintura y de soporte. Incluye
 la variación de iluminación y textura que observes en cada clase. Evita mezclar
-ambas en el mismo recuadro.
+ambas en el mismo recuadro. Para trazos finos, amplía la foto y elige
+**Pincel**. Ajusta el diámetro en píxeles de la vista previa y pulsa
+**Marcar pintura** o **Marcar soporte**. Un trazo que vuelve sobre sí mismo
+cuenta cada píxel una sola vez. Las muestras distintas se acumulan igual que
+los rectángulos. Puedes deshacer la última muestra, ocultar las marcas y ajustar
+la opacidad del mapa sin modificar las probabilidades.
 
 1. **Calcular clasificación.** El clasificador supervisado estima una distribución
    gaussiana para cada clase a partir de las muestras RGB de la vista previa
@@ -279,7 +284,7 @@ ambas en el mismo recuadro.
    umbral. La limpieza opcional aplica una apertura morfológica a la máscara.
    Los nombres de la silueta y del SVG indican el umbral y, si corresponde,
    el radio de limpieza en píxeles de la vista previa.
-4. **Exportación**, en tres formatos:
+4. **Exportaciones automáticas**
    - **Mapa de probabilidad (`.png`)**, a resolución completa.
    - **Silueta recortada (`.png`)**, con fondo transparente fuera del umbral.
    - **Contorno vectorial (`.svg`)**, trazado con *marching squares* sobre la
@@ -287,6 +292,25 @@ ambas en el mismo recuadro.
      referencia—. Si necesitas más detalle, sube la resolución de trabajo en
      el panel **Vista previa** y vuelve a calcular la clasificación antes de
      exportar el contorno.
+
+### Revisión manual
+
+Después de calcular, **Delimitar figura** restringe la revisión a un rectángulo.
+Si marcas otro, sustituye al anterior. Usa **Añadir** para incluir zonas a mano
+y **Borrar** para excluirlas. En el visor las adiciones se distinguen en ámbar.
+Puedes deshacer cada retoque y alternar **Ver calco revisado** para comparar.
+
+**Calco revisado (.png)** guarda una copia a resolución original sobre fondo
+transparente. Los retoques se aplican después del umbral y la limpieza y el
+rectángulo limita el resultado final. El PNG conserva los colores de la foto.
+El mapa, la silueta automática y el SVG se exportan siempre sin retoques.
+Si añades manualmente una zona sin clasificar, esa decisión forma parte de
+tu interpretación. Guarda ambas versiones para documentar la diferencia.
+
+Los trazos y retoques se mantienen durante la sesión con la misma foto.
+Al cambiar de resolución, vuelve a calcular con las muestras conservadas.
+El JSON de parámetros aún no guarda las muestras ni los retoques. Descarga
+el PNG antes de cambiar de imagen o cerrar la pestaña.
 
 ## Coordenadas GPS: leer antes de compartir
 

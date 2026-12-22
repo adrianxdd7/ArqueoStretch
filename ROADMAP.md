@@ -48,8 +48,9 @@ Salida: formatos comprobados y reimportación reproducible, sin alterar los resu
 
 ## 0.19 — visor, calco y análisis (P1/P2)
 
-- [x] Simplificar el título de la pestaña, quitar el marco claro del icono y mostrar datos de la foto y calidad efectiva de la vista previa en la esquina inferior izquierda del visor.
-- [ ] Afinar selección de muestras, incertidumbre, píxeles sin clasificar y revisión visual.
+- [x] Simplificar título e icono. Colocar los datos de la foto y el selector de calidad a la izquierda del zoom, bajo el visor.
+- [x] Añadir pincel de muestras, deshacer, opacidad del mapa y revisión manual con delimitación y PNG independiente.
+- [ ] Revisar incertidumbre y píxeles sin clasificar. Evaluar por separado varios tipos de soporte con casos de referencia y aprobación metodológica.
 - [ ] Guardar muestras, parámetros, umbral y radios de limpieza, incluyendo resolución de referencia; mejorar reproducibilidad del calco.
 - [ ] Comparar contra casos anotados por especialistas (no tratar una silueta generada como verdad de terreno).
 - [ ] Evaluar nuevos métodos solo con fundamento y casos comparables, sin IA generativa que invente motivos.

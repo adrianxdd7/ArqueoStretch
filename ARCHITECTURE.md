@@ -37,7 +37,8 @@ Mapa técnico de 0.19.0 en revisión. [README.md](README.md) contiene la explica
 | Función | Archivos principales |
 |---|---|
 | Distribución, paneles, lupa/división | studio.css, js/studio.js, js/refine.js, styles.css, index.html |
-| Información de la imagen | js/refine.js mueve el mismo `#readout` entre el diseño clásico y `#viewerInfo` en la esquina inferior izquierda de `#scene`, fuera del lienzo. js/ui-controller.js actualiza la calidad al cargar la vista. |
+| Información de la imagen | js/refine.js mueve el mismo `#readout` entre el diseño clásico y `#viewerInfo` en la barra inferior. js/ui-controller.js sincroniza los dos selectores de calidad al cargar la vista. |
+| Revisión manual | js/trace-tools.js conserva trazos relativos a la fuente y el historial de edición. js/trace-geometry.js se comparte con worker.js para calcular intervalos de píxeles y aplicar retoques por filas al alfa del PNG revisado. |
 | Comparación y muestras | js/proofs.js, worker/proofs.js, js/layout.js |
 | Zoom, minimapa, ROI | js/zoom-controller.js, js/minimap.js, js/roi-selector.js |
 | Importación/cámara | js/image-loader.js, worker/photo-import.js, worker/tiff.js, js/camera-controller.js |
