@@ -89,11 +89,6 @@ body.studio {
 #studio .tool .icon, #studio #sources .icon { width: 17px; height: 17px; }
 .workspace { flex: 1; display: flex; gap: 14px; min-height: 0; }
 .photo-col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 10px; }
-#viewerInfo .readout { justify-content:center; }
-@media (max-width:380px) {
-    #viewerInfo .readout { column-gap:6px; letter-spacing:normal; padding:0; }
-    #viewerInfo .readout__item:first-child { flex-basis:calc(8ch + 10px); }
-}
 #scene { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 19px; background: #08090b; }
 #studio #viewerCard { position: absolute; inset: 0; min-height: 0; height: 100% !important; max-height: none; background: transparent; aspect-ratio: auto !important; }
 #studio #viewerToast { position: fixed; bottom: auto; top: calc(70px + env(safe-area-inset-top)); width: max-content; z-index: 120; pointer-events: none; border-radius: 17px; padding: 12px 18px; }
@@ -573,8 +568,32 @@ body[data-view=compare] #studio #rail {
 }
 
 /* Navegación sobre la foto completa, fuera del lienzo que se exporta. */
+/* La ficha queda fuera del lienzo transformado y deja pasar los gestos. */
+.viewer-corner {
+    position:absolute; left:12px; bottom:12px; z-index:8;
+    display:flex; flex-direction:column; align-items:flex-start; gap:6px;
+    max-width:calc(100% - 24px); pointer-events:none; user-select:none;
+}
+#viewerInfo {
+    padding:5px 9px; border-radius:9px; background:rgb(8 10 13 / 80%);
+    max-width:100%;
+}
+#viewerInfo .readout {
+    display:grid; grid-template-columns:auto auto minmax(0,1fr);
+    gap:1px 10px; padding:0; color:#bfc3c9; letter-spacing:normal;
+    font: 400 .6875rem/1.35 var(--sans); font-variant-numeric:tabular-nums;
+}
+#viewerInfo .readout__item { gap:4px; flex-wrap:wrap; row-gap:0; }
+#viewerInfo .readout__item:first-child { flex-wrap:nowrap; max-width:12ch; }
+#viewerInfo .readout__item b { color:#f2f3f5; font-weight:500; }
+#viewerInfo #previewInfo { grid-column:1 / -1; justify-content:flex-start; }
+#viewerInfo #previewInfo.full-size #previewActual { display:none; }
+#viewerInfo #previewActual::before { color:inherit; }
+[data-view=compare] .viewer-corner { bottom:52px; }
+#scene:has(.marking-training, #annotationPad:not(.hidden)) #viewerInfo,
+#studio:has(#roiSelectModeBtn[aria-pressed=true]) #viewerInfo { display:none; }
 #minimap {
-    position:absolute; bottom:14px; left:14px; z-index:8; display:block;
+    position:relative; pointer-events:auto; display:block;
     padding:0; border:1px solid #ffffff85; border-radius:9px; overflow:hidden;
     touch-action:none; cursor:crosshair; background:#161617;
     box-shadow:0 2px 12px #0007; opacity:.87;
@@ -589,7 +608,8 @@ body[data-view=compare] #studio #rail {
 }
 #minimap:active #mapFrame { cursor:grabbing; }
 @media (max-width:860px), (pointer:coarse) {
-    #minimap { left:9px; bottom:9px; border-radius:6px; }
+    .viewer-corner { left:8px; bottom:8px; max-width:calc(100% - 16px); }
+    #minimap { border-radius:6px; }
     #mapPhoto { max-width:min(94px,21vw); max-height:min(94px,12vh); }
 }
 

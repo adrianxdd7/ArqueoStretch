@@ -862,15 +862,17 @@
                         <button class="tool" id="stopCamera">Cancelar</button>
                         <button class="tool primary" id="snap"><svg class="icon" aria-hidden="true"><use href="#i-camera"/></svg>Capturar</button>
                     </div>
-                    <button id="minimap" type="button" aria-label="Minimapa" title="Arrastra el marco para moverte por la foto" hidden>
-                        <canvas id="mapPhoto" aria-hidden="true"></canvas><span id="mapFrame"></span>
-                    </button>
+                    <div class="viewer-corner">
+                        <button id="minimap" type="button" aria-label="Minimapa" title="Arrastra el marco para moverte por la foto" hidden>
+                            <canvas id="mapPhoto" aria-hidden="true"></canvas><span id="mapFrame"></span>
+                        </button>
+                        <div id="viewerInfo"></div>
+                    </div>
                     <div id="labels"><b id="originalCode">Original</b><b id="activeCode"></b></div>
                     <div id="divider" role="slider" tabindex="0" aria-label="División entre original y realce"
                          aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span>‹ ›</span></div>
                     <div id="lens"></div>
                 </div>
-                <div id="viewerInfo"></div>
                 <div id="tools">
                     <div id="zoomSlot"></div>
                     <button class="tool" id="pixelView" aria-label="Un píxel de la foto por píxel de pantalla" title="Ver píxeles originales">1:1</button>

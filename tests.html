@@ -515,9 +515,16 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
             assert($('previewActual').textContent === `${w} × ${h}`, 'Tamaño de vista previa');
             assert($('telResolution').textContent === `${W} × ${H} (1.9 Mpx)`, 'Resolución de la fuente');
         };
-        test('Una única ficha bajo el visor distingue archivo y vista previa', () => {
+        test('Ficha compacta en la esquina inferior izquierda, sin interceptar el visor', () => {
             assert(doc.querySelectorAll('#readout').length === 1);
-            assert(doc.querySelector('#scene + #viewerInfo #readout #previewActual') === $('previewActual'));
+            assert(doc.querySelector('#scene #viewerInfo #readout #previewActual') === $('previewActual'));
+            const scene = $('scene').getBoundingClientRect();
+            const box = $('viewerInfo').getBoundingClientRect();
+            assert(box.left >= scene.left && box.left - scene.left <= 16);
+            assert(box.bottom <= scene.bottom && scene.bottom - box.bottom <= 16);
+            assert(box.width < 340 && box.height < 60 && box.right <= scene.right);
+            assert(win.getComputedStyle($('viewerInfo')).pointerEvents === 'none');
+            assert($('previewActual').getClientRects().length, 'Faltan dimensiones de la vista reducida');
             assert($('previewInfo').getClientRects().length && $('telSize').textContent !== '—');
             assert($('adjustments').contains($('previewQuality')));
             checkPreview('Rápida', lowW, lowH);
@@ -637,6 +644,7 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         await waitFor(() => $('pixelView').getAttribute('aria-pressed') === 'true', 'modo 1:1 activo');
         const after1to1 = await exportParams();
         checkPreview('Original', W, H);
+        assert(!$('previewActual').getClientRects().length, 'Dimensiones duplicadas en Original');
         assert(after1to1.annotations?.items[0].a.x === W/2 + 1, 'Anotación desplazada en 1:1');
         assertIdentityConstants(after1to1, 'tras pulsar 1:1');
         assert(JSON.stringify(after1to1.processing.regionOfInterest) === JSON.stringify(origRoi), 'ROI exacto en 1:1');

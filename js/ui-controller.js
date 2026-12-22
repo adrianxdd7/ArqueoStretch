@@ -1028,11 +1028,14 @@ export const UIController = {
         el('previewInfo').classList.toggle('hidden', !src || !w || !h);
         if (!src || !w || !h) return;
         // El límite del dispositivo puede reducir incluso la opción Original.
+        const fullSize = w === src.width && h === src.height;
         const labels = {
             baja: 'Rápida', equilibrada: 'Equilibrada', alta: 'Alta', maxima: 'Alta ampliada',
-            native: w === src.width && h === src.height ? 'Original' : 'Reducida'
+            native: fullSize ? 'Original' : 'Reducida'
         };
-        el('telQuality').textContent = labels[this.getPreviewQuality()];
+        const quality = this.getPreviewQuality();
+        el('previewInfo').classList.toggle('full-size', fullSize && quality === 'native');
+        el('telQuality').textContent = labels[quality];
         el('previewActual').textContent = `${w} × ${h}`;
     },
 

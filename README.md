@@ -137,7 +137,7 @@ filtros en la superficie disponible. **Información** explica cada filtro.
 
 ## Resolución: qué ves y qué exportas
 
-Debajo del visor puedes consultar las dimensiones y megapíxeles de la foto, el tamaño del archivo y la calidad y dimensiones de la vista previa. Cambia la calidad en **Ajustes → Vista previa**. Si seleccionas **Original** y el dispositivo necesita reducir la imagen, la fila indica **Reducida** y muestra los píxeles que se están usando.
+En la esquina inferior izquierda del visor puedes consultar las dimensiones y megapíxeles de la foto, el tamaño del archivo y la calidad de la vista previa. En el diseño clásico estos datos aparecen debajo del visor. Cambia la calidad en **Ajustes → Vista previa**. Si seleccionas **Original** y el dispositivo necesita reducir la imagen, la ficha indica **Reducida** y muestra los píxeles que se están usando.
 
 En escritorio se selecciona **Original** por defecto. **1:1** carga la resolución original si cabe y muestra cada
 píxel de la fotografía en un píxel físico de pantalla. Vuelve a pulsar para

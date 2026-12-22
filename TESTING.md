@@ -20,7 +20,7 @@ Se esperan **50 pruebas** con WebGL2, aislamiento y service worker. Repetir sin 
 
 1. Comprobar el icono sin líneas claras, la pestaña «ArqueoStretch» en los ocho idiomas y la ausencia de datos en la bienvenida del estudio.
 2. Abrir una foto de más de 1,2 Mpx. Cambiar de Rápida a 1:1 y volver. Las dimensiones de la vista deben seguir al lienzo, mientras que los datos del original permanecen iguales. Si el dispositivo limita Original, debe leerse «Reducida».
-3. Revisar la fila en escritorio y en móvil vertical y horizontal, alternar entre Realce, Comparar, Calco y diseño clásico, y ocultar los controles. Comprobar que los avisos largos no desplazan la ROI al importar un JSON.
+3. Revisar la ficha inferior izquierda en escritorio y en móvil vertical y horizontal. Ampliar y arrastrar el minimapa, alternar entre Realce, Comparar, Calco y diseño clásico, y ocultar los controles. Comprobar que los avisos largos no desplazan la ROI al importar un JSON.
 
 ## Regresión de 0.18.0
 

@@ -48,7 +48,7 @@ Salida: formatos comprobados y reimportación reproducible, sin alterar los resu
 
 ## 0.19 — visor, calco y análisis (P1/P2)
 
-- [x] Simplificar el título de la pestaña, quitar el marco claro del icono y mostrar datos de la foto y calidad efectiva de la vista previa debajo del visor.
+- [x] Simplificar el título de la pestaña, quitar el marco claro del icono y mostrar datos de la foto y calidad efectiva de la vista previa en la esquina inferior izquierda del visor.
 - [ ] Afinar selección de muestras, incertidumbre, píxeles sin clasificar y revisión visual.
 - [ ] Guardar muestras, parámetros, umbral y radios de limpieza, incluyendo resolución de referencia; mejorar reproducibilidad del calco.
 - [ ] Comparar contra casos anotados por especialistas (no tratar una silueta generada como verdad de terreno).

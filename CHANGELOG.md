@@ -5,7 +5,7 @@ Este registro comienza con la base pública 0.16.1; no reconstruye artificialmen
 ## 0.19.0 — en revisión
 
 - La pestaña muestra «ArqueoStretch» en todos los idiomas. El icono de bienvenida conserva el contorno de la imagen sin el borde claro superpuesto.
-- Bajo el visor se muestran el estado, las dimensiones y megapíxeles de la foto, el tamaño del archivo y la calidad y dimensiones de la vista previa. El selector sigue en Ajustes. Se conserva el espacio del estado para evitar que los mensajes desplacen la imagen y la selección.
+- Ficha compacta en la esquina inferior izquierda del visor, con estado, dimensiones, megapíxeles, peso y calidad de vista previa. Muestra las dimensiones de trabajo cuando se reduce la vista. Se oculta al marcar muestras, seleccionar una zona o dibujar anotaciones. El selector sigue en Ajustes.
 
 ## 0.18.0 — en revisión
 
