@@ -14,6 +14,16 @@ Si `py` no existe, usa `python server.py` (en Unix, `python3 server.py`). Abrir 
 
 La suite en tests.html incluye matemáticas, traducciones y layout, CRC/PNG, clasificación, interacción con workers, JSON/ROI, miniaturas y ejemplos generados TIFF 16 bits rotado y DNG Bayer sin miniatura. No sustituye a imágenes reales ni a pruebas de interfaz.
 
+## Regresión de 0.18.0
+
+Se esperan **48 pruebas** en un navegador con WebGL2, aislamiento y service worker. Se mantienen los casos de 0.17 y se comprueban anotaciones, distancias, lectura de capas, eventos, exportación y persistencia al cambiar de vista. Repetir con la red desactivada después de instalar la PWA.
+
+1. Abrir una foto vertical de prueba con márgenes. Marcar un punto, una zona en sentido inverso y una distancia tras ampliar. Los márgenes deben ignorarse al empezar. Comprobar la posición en 1:1, al encajar y al cambiar la resolución. Confirmar que la ROI, la matriz y los píxeles del PNG normal siguen iguales.
+2. En un teléfono o mediante emulación táctil, tocar el centro de la foto. El editor debe abrirse una vez sin activar un segundo botón bajo el dedo. Arrastrar una distancia y comprobar que el visor no se desplaza. Repetir con teclado, cancelar una marca y verificar el número de entradas.
+3. Ocultar y mostrar la capa, editar, borrar y deshacer. Abrir Comparar y Calco y volver a Realce. Probar ambos diseños y los ocho idiomas. Las observaciones del usuario deben conservar su idioma original.
+4. Guardar JSON desde el editor y desde Exportar con y sin la casilla de anotaciones. Importar en la misma foto, cancelar una sustitución y probar un JSON antiguo sin capa. Abrir otra foto del mismo tamaño y verificar que no quedan marcas ni permiso de inclusión.
+5. Leer los dos SVG como XML. Revisar textos con caracteres especiales, dimensiones de la fuente y ausencia de fotografía en el SVG independiente. El PNG incrustado en la composición debe conservar todos los bytes del PNG generado con los mismos ajustes. Probar también el caso de varios fragmentos Base64.
+
 ## Regresión de 0.17.0
 
 Se esperan **42 pruebas** con aislamiento, LibRaw y service worker. Verificar que se ejecuta el DNG. Repetir tras la instalación, con la red desactivada, recargando `tests.html`. La prueba de caché por sí sola no comprueba el revelado sin conexión.

@@ -183,7 +183,7 @@ export const ExportManager = {
         });
     },
 
-    buildParameters(output = null) {
+    buildParameters(output = null, includeNotes = el('includeNotes').checked) {
         const config = UIController.getActiveConfig();
         const k = UIController.currentConstants;
         const params = UIController.getRenderParams();
@@ -242,6 +242,7 @@ export const ExportManager = {
 
         const activeRoi = RoiSelector.getActiveRoi();
         if (activeRoi) metadata.processing.regionOfInterest = activeRoi;
+        if (includeNotes && UIController.annotations?.items.length) metadata.annotations = UIController.annotations;
 
         if (el('geoAuthCheck').checked) {
             const coords = GPSManager.getRoundedCoords();

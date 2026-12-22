@@ -1,4 +1,5 @@
 import { initMinimap } from './minimap.js';
+import { initAnnotations } from './annotations.js';
 import { initGuide } from './guide.js';
 import { initLanguage } from './language.js';
 import { arrangeComparison } from './layout.js';
@@ -45,6 +46,7 @@ export function initStudio() {
     initProofs();
     setupAppearance();
     setupPanels();
+    initAnnotations(() => { closePanel(); setInspect(''); });
     initLanguage();
     initGuide(closePanel, setView, setInspect);
     setupInspection();
@@ -99,7 +101,7 @@ export function initStudio() {
         }
     }).observe(el('viewerCard'));
     window.addEventListener('keydown', e => {
-        if (el('guide').open || e.key !== 'Escape' || document.querySelector('.dialog')) return;
+        if (el('guide').open || el('notesDialog').open || e.key !== 'Escape' || document.querySelector('.dialog')) return;
         if (!el('sheet').hidden) closePanel();
         else if (camera.isActive) el('stopCamera').click();
         else if (body.classList.contains('focused')) body.classList.remove('focused');

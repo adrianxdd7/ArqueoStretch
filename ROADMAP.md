@@ -41,9 +41,10 @@ Salida: formatos comprobados y reimportación reproducible, sin alterar los resu
 
 ## 0.18 — documentación arqueológica (P1)
 
-- [ ] Anotar motivos y zonas en una capa separada, no destructiva, guardada junto a los parámetros.
-- [ ] Medidas/escala gráfica solo con referencia calibrada explícitamente; sin calibración, unidades en píxeles. No inferir escala por EXIF de cámara.
-- [ ] Exportar capas separadas y vista compuesta opcional, con distinción entre observaciones y tratamiento.
+- [x] Anotar puntos y zonas en una capa separada, con guardado explícito en el JSON. Verificar que la ROI y las constantes se conservan.
+- [x] Medir segmentos en píxeles de la fuente orientada, con independencia del zoom y de la resolución de trabajo.
+- [ ] Acordar la calibración física y la escala gráfica con referencia explícita, comprobando límites de perspectiva y plano de medida. No inferir escala por EXIF de cámara.
+- [x] Exportar la capa SVG y una composición opcional con el PNG realzado. Mantener el tratamiento fotográfico independiente de las observaciones.
 
 ## 0.19 — calco y análisis (P1/P2)
 

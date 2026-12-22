@@ -97,6 +97,9 @@
             <circle cx="7.2" cy="4.8" r="1.5"/>
             <circle cx="10.4" cy="11.2" r="1.5"/>
         </symbol>
+        <symbol id="i-note" viewBox="0 0 16 16">
+            <path d="M12 9v4.5H2.5v-10H7M6 10l.6-2.6L12 2l2 2-5.4 5.4z"/>
+        </symbol>
         <symbol id="i-pin" viewBox="0 0 16 16">
             <path d="M13 6.9c0 3.6-5 7.9-5 7.9s-5-4.3-5-7.9a5 5 0 0 1 10 0z"/>
             <circle cx="8" cy="6.7" r="1.8"/>
@@ -161,8 +164,14 @@
                     <canvas id="shapeOverlayCanvas" class="hidden" aria-hidden="true"></canvas>
                     <div class="stage__roi hidden" id="roiOverlay"></div>
                     <div id="trainingOverlay" aria-hidden="true"></div>
+                    <svg id="annotationLayer" aria-hidden="true" translate="no"></svg>
                 </div>
 
+                <button id="annotationBtn" type="button" class="btn btn--sm hidden" title="Anotaciones" aria-label="Anotaciones" aria-haspopup="dialog">
+                    <svg class="icon" aria-hidden="true"><use href="#i-note"/></svg>
+                    <span id="annotationCount"></span>
+                </button>
+                <div id="annotationPad" class="hidden" tabindex="0" role="application" aria-label="Flechas para mover, Intro para marcar y Escape para cancelar"></div>
                 <div class="stage__toast hidden" id="viewerToast" role="status" aria-live="polite"></div>
 
                 <div class="stage__zoom">
@@ -404,6 +413,10 @@
                 <label class="check">
                     <input type="checkbox" id="exportJsonCheck">
                     <span>Parámetros de procesado (.json)</span>
+                </label>
+                <label class="check hidden" id="includeNotesRow">
+                    <input type="checkbox" id="includeNotes">
+                    <span>Incluir anotaciones en el JSON</span>
                 </label>
                 <label class="check">
                     <input type="checkbox" id="geoAuthCheck">
@@ -738,6 +751,36 @@
         </div>
     </div>
 </div>
+
+<dialog id="notesDialog" aria-labelledby="notesHeading">
+    <div class="dialog__box">
+        <div class="notes-row">
+            <h2 class="dialog__title" id="notesHeading">Anotaciones</h2>
+            <button type="button" class="btn btn--sm" id="notesClose">Cerrar</button>
+        </div>
+        <p class="dialog__text">Toca un punto o arrastra para marcar una zona o medir. La capa se guarda por separado.</p>
+        <div class="notes-buttons" id="notesTools">
+            <button class="btn" type="button" data-mark="point">Punto</button>
+            <button class="btn" type="button" data-mark="zone">Zona</button>
+            <button class="btn" type="button" data-mark="distance">Medir</button>
+        </div>
+        <div id="notesContent" hidden>
+            <div class="notes-row">
+                <label class="check"><input type="checkbox" id="notesVisible" checked><span>Mostrar capa</span></label>
+                <button type="button" id="notesUndo" class="btn btn--sm" disabled>Deshacer borrado</button>
+            </div>
+            <ol id="notesList"></ol>
+            <hr class="divider">
+            <p class="dialog__text">Guarda las notas antes de cambiar de foto. Revisa los textos antes de compartirlos.</p>
+            <button type="button" id="notesJson" class="btn btn--confirm btn--block">Parámetros y anotaciones (.json)</button>
+            <div class="notes-buttons">
+                <button type="button" id="notesSvg" class="btn btn--sm">Capa SVG</button>
+                <button type="button" id="notesComposite" class="btn btn--sm">Realce con capa SVG</button>
+            </div>
+        </div>
+        <p id="notesStatus" role="status" class="dialog__text"></p>
+    </div>
+</dialog>
 
 <!-- ========================= BARRA DE CAMPO ========================= -->
 <div class="fieldbar" id="cleanBar">

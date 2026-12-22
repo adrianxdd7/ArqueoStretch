@@ -2,6 +2,12 @@
 
 Este registro comienza con la base pública 0.16.1; no reconstruye artificialmente las versiones anteriores. Consultar el historial Git para ellas. Describir en cada nueva release cambios relevantes, limitaciones y migraciones, no una lista de cada modificación de código.
 
+## 0.18.0 — en revisión
+
+- Anotaciones manuales de puntos y zonas y medidas en píxeles de la foto orientada. Edición de texto, visibilidad y recuperación del último borrado en los dos diseños y los ocho idiomas.
+- Guardado explícito de notas en el JSON de parámetros, importación validada, capa SVG transparente y composición opcional con el realce PNG. Las salidas fotográficas conservan sus píxeles.
+- Las anotaciones se mantienen en memoria hasta cambiar de foto o cerrar la aplicación. Guardar el JSON para retomarlas. No se ha incorporado calibración física ni identificación automática de motivos.
+
 ## 0.17.0 — en revisión
 
 - Exportación fotográfica TIFF clásico sin compresión en original, procesada y comparativa. Guarda RGB8 opaco a resolución completa, con los mismos valores que PNG. Disponible también sin conexión y en los ocho idiomas.

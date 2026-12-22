@@ -19,6 +19,8 @@ const ASSETS = [
     './app.js',
     './studio.css',
     './js/studio.js',
+    './js/annotations.js',
+    './js/annotation-layer.js',
     './js/guide.js',
     './js/language.js',
     './js/translations.js',
