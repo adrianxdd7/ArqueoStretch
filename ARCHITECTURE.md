@@ -1,6 +1,6 @@
 # Arquitectura y mapa técnico
 
-Mapa técnico de 0.18.0 en revisión. [README.md](README.md) contiene la explicación matemática y las convenciones de diseño.
+Mapa técnico de 0.19.0 en revisión. [README.md](README.md) contiene la explicación matemática y las convenciones de diseño.
 
 ## Flujo de datos
 
@@ -37,6 +37,7 @@ Mapa técnico de 0.18.0 en revisión. [README.md](README.md) contiene la explica
 | Función | Archivos principales |
 |---|---|
 | Distribución, paneles, lupa/división | studio.css, js/studio.js, js/refine.js, styles.css, index.html |
+| Información bajo el visor | js/refine.js mueve el mismo `#readout` entre el diseño clásico y `#viewerInfo`. js/ui-controller.js actualiza la calidad al cargar la vista. |
 | Comparación y muestras | js/proofs.js, worker/proofs.js, js/layout.js |
 | Zoom, minimapa, ROI | js/zoom-controller.js, js/minimap.js, js/roi-selector.js |
 | Importación/cámara | js/image-loader.js, worker/photo-import.js, worker/tiff.js, js/camera-controller.js |

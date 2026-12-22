@@ -89,6 +89,11 @@ body.studio {
 #studio .tool .icon, #studio #sources .icon { width: 17px; height: 17px; }
 .workspace { flex: 1; display: flex; gap: 14px; min-height: 0; }
 .photo-col { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 10px; }
+#viewerInfo .readout { justify-content:center; }
+@media (max-width:380px) {
+    #viewerInfo .readout { column-gap:6px; letter-spacing:normal; padding:0; }
+    #viewerInfo .readout__item:first-child { flex-basis:calc(8ch + 10px); }
+}
 #scene { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 19px; background: #08090b; }
 #studio #viewerCard { position: absolute; inset: 0; min-height: 0; height: 100% !important; max-height: none; background: transparent; aspect-ratio: auto !important; }
 #studio #viewerToast { position: fixed; bottom: auto; top: calc(70px + env(safe-area-inset-top)); width: max-content; z-index: 120; pointer-events: none; border-radius: 17px; padding: 12px 18px; }
@@ -153,7 +158,7 @@ body.studio:not([data-view=trace]) #trainingOverlay, body.studio:not([data-view=
 #lens { position:absolute; pointer-events:none; transform:translate(-50%,-50%); z-index:6; border-radius:50%; border:2px solid #fff; box-shadow:0 0 8px #0005; }
 .show-original #studio :is(#labels,#divider,#lens) { visibility:hidden; }
 .focused #studio { padding:0; }
-.focused #studio :is(.studio-top,#rail,#tools,#labels) { display:none !important; }
+.focused #studio :is(.studio-top,#rail,#tools,#labels,#viewerInfo) { display:none !important; }
 .focused #studio #leaveFocus { display:flex; position:absolute; right:14px; top:max(14px,env(safe-area-inset-top)); background:#17191dc9; z-index:12; }
 
 /* Comparación simultánea */
@@ -200,8 +205,8 @@ body.studio:not([data-view=trace]) #trainingOverlay, body.studio:not([data-view=
 
 /* Sin foto y durante la toma */
 [data-view=compare] #studio #download,
-:not(.has-photo).studio #studio :is(#sources,#views,#download,#rail,#labels,#tools,#traceSlot),
-.camera-on #studio :is(#sources,#views,#download,#rail,#labels,#tools,#traceSlot,.welcome,#originalPhoto,#trainingOverlay,#roiOverlay),
+:not(.has-photo).studio #studio :is(#sources,#views,#download,#rail,#labels,#tools,#traceSlot,#viewerInfo),
+.camera-on #studio :is(#sources,#views,#download,#rail,#labels,#tools,#traceSlot,#viewerInfo,.welcome,#originalPhoto,#trainingOverlay,#roiOverlay),
 .has-photo #studio .welcome { display:none !important; }
 .studio:not(.has-photo) #scene {
     background: radial-gradient(ellipse at 50% 35%,#392123 0%,#201a1e 43%,#111316 83%);
@@ -211,9 +216,8 @@ body.studio:not([data-view=trace]) #trainingOverlay, body.studio:not([data-view=
     pointer-events:none; position:absolute; inset:0; display:flex; align-items:center;
     justify-content:center; flex-direction:column; text-align:center; padding:16px;
 }
-.stamp { width:106px; height:106px; border:1px solid #ffffff25; background:linear-gradient(145deg,#ffffff1f,#ffffff02);
-    display:grid; place-items:center; border-radius:34px; margin-bottom:20px; box-shadow:inset 0 1px 0 #fff2,0 16px 46px #0002; }
-#studio .stamp img { width:100%; height:100%; border-radius:28px; }
+.stamp { width:106px; height:106px; margin-bottom:20px; }
+#studio .stamp img { display:block; width:100%; height:100%; }
 .welcome h1 { font-size:clamp(28px,4vw,47px); letter-spacing:-.05em; font-weight:600; line-height:1.15; margin:0; }
 .welcome p { color:var(--chalk-2); font-size:clamp(14px,2vw,17px); margin:10px 0 30px; }
 .welcome small { color:var(--chalk-3); font-size:12px; margin-top:25px; }

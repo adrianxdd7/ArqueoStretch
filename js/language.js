@@ -63,13 +63,11 @@ export function initLanguage() {
     }
 
     const select = document.getElementById('language');
-    const pageTitle = document.title;
     function apply(value) {
         language = languages.includes(value) ? value : 'es';
         document.documentElement.lang = language;
         select.value = language;
         document.getElementById('langCode').textContent = language.toUpperCase();
-        document.title = t(pageTitle);
         document.documentElement.style.setProperty('--intensity-title', JSON.stringify(t('Intensidad')));
         visit(document.body);
     }

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>ArqueoStretch — Realce de arte rupestre</title>
+    <title>ArqueoStretch</title>
 
     <meta name="description" content="Realce de pigmento y microrrelieve en fotografía de arte rupestre. El procesamiento ocurre en tu dispositivo: las fotos no se suben a ningún servidor.">
     <meta name="theme-color" content="#101013">
@@ -197,6 +197,7 @@
                 </span>
                 <span class="readout__item">px <b id="telResolution">—</b></span>
                 <span class="readout__item">archivo <b id="telSize">—</b></span>
+                <span class="readout__item hidden" id="previewInfo">Vista previa <b id="telQuality"></b> <b id="previewActual"></b></span>
             </div>
 
             <div class="splitter--v" id="resizerV" role="separator" aria-orientation="horizontal" aria-label="Ajustar la altura del visor" tabindex="0" aria-valuemin="120" aria-valuemax="2000"></div>
@@ -337,7 +338,6 @@
             <section class="panel" id="previewPanel">
                 <div class="panel__head">
                     <span class="eyebrow">Vista previa</span>
-                    <span class="mono" id="previewActual" style="font-size:var(--t-label);color:var(--chalk-3)">—</span>
                 </div>
                 <div class="field">
                     <label class="field__label" for="previewQuality">Resolución de trabajo</label>
@@ -870,6 +870,7 @@
                          aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span>‹ ›</span></div>
                     <div id="lens"></div>
                 </div>
+                <div id="viewerInfo"></div>
                 <div id="tools">
                     <div id="zoomSlot"></div>
                     <button class="tool" id="pixelView" aria-label="Un píxel de la foto por píxel de pantalla" title="Ver píxeles originales">1:1</button>

@@ -1024,13 +1024,16 @@ export const UIController = {
     },
 
     updatePreviewReadout(w, h) {
-        const nodo = el('previewActual');
-        if (!nodo) return;
         const src = this.sourceSize;
-        if (!src) { nodo.textContent = '—'; return; }
-        nodo.textContent = (w === src.width && h === src.height)
-            ? `${w} × ${h}, completa`
-            : `${w} × ${h}`;
+        el('previewInfo').classList.toggle('hidden', !src || !w || !h);
+        if (!src || !w || !h) return;
+        // El límite del dispositivo puede reducir incluso la opción Original.
+        const labels = {
+            baja: 'Rápida', equilibrada: 'Equilibrada', alta: 'Alta', maxima: 'Alta ampliada',
+            native: w === src.width && h === src.height ? 'Original' : 'Reducida'
+        };
+        el('telQuality').textContent = labels[this.getPreviewQuality()];
+        el('previewActual').textContent = `${w} × ${h}`;
     },
 
     /**
@@ -1136,7 +1139,10 @@ export const UIController = {
     updateStatus(msg, kind, opts) {
         this.syncExportButton();
         const node = el('telStatus');
-        if (node) node.textContent = msg;
+        if (node) {
+            node.textContent = msg;
+            node.title = msg;
+        }
 
         // El color lo decide el CSS a partir del atributo, no un estilo en
         // línea: así el punto indicador y el texto van siempre a juego.

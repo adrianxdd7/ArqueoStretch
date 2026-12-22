@@ -14,6 +14,14 @@ Si `py` no existe, usa `python server.py` (en Unix, `python3 server.py`). Abrir 
 
 La suite en tests.html incluye matemáticas, traducciones y layout, CRC/PNG, clasificación, interacción con workers, JSON/ROI, miniaturas y ejemplos generados TIFF 16 bits rotado y DNG Bayer sin miniatura. No sustituye a imágenes reales ni a pruebas de interfaz.
 
+## Regresión de 0.19.0
+
+Se esperan **50 pruebas** con WebGL2, aislamiento y service worker. Repetir sin conexión tras la primera carga.
+
+1. Comprobar el icono sin líneas claras, la pestaña «ArqueoStretch» en los ocho idiomas y la ausencia de datos en la bienvenida del estudio.
+2. Abrir una foto de más de 1,2 Mpx. Cambiar de Rápida a 1:1 y volver. Las dimensiones de la vista deben seguir al lienzo, mientras que los datos del original permanecen iguales. Si el dispositivo limita Original, debe leerse «Reducida».
+3. Revisar la fila en escritorio y en móvil vertical y horizontal, alternar entre Realce, Comparar, Calco y diseño clásico, y ocultar los controles. Comprobar que los avisos largos no desplazan la ROI al importar un JSON.
+
 ## Regresión de 0.18.0
 
 Se esperan **48 pruebas** en un navegador con WebGL2, aislamiento y service worker. Se mantienen los casos de 0.17 y se comprueban anotaciones, distancias, lectura de capas, eventos, exportación y persistencia al cambiar de vista. Repetir con la red desactivada después de instalar la PWA.

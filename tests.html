@@ -440,6 +440,13 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         const doc = iframe.contentDocument;
         const $ = id => doc.getElementById(id);
 
+        test('Inicio con título fijo y sin marco claro en el icono', () => {
+            assert(doc.title === 'ArqueoStretch');
+            const stamp = win.getComputedStyle(doc.querySelector('.welcome .stamp'));
+            assert(stamp.borderWidth === '0px' && stamp.boxShadow === 'none' && stamp.backgroundImage === 'none');
+            assert(!$('viewerInfo').getClientRects().length, 'Información visible sin foto');
+        });
+
         let lastJsonBlob = null, lastTiff = null;
         const origCreateObjectURL = win.URL.createObjectURL.bind(win.URL);
         win.URL.createObjectURL = (blob) => {
@@ -502,6 +509,19 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         const photoA = await makePhotoFile(W, H, 110, 95, 85, 'panel_a.png');
         feedFile($('uploadInput'), photoA, win);
         await waitReady(lowW, lowH);
+
+        const checkPreview = (quality, w, h) => {
+            assert($('telQuality').textContent === translate(quality, doc.documentElement.lang), 'Calidad de vista previa');
+            assert($('previewActual').textContent === `${w} × ${h}`, 'Tamaño de vista previa');
+            assert($('telResolution').textContent === `${W} × ${H} (1.9 Mpx)`, 'Resolución de la fuente');
+        };
+        test('Una única ficha bajo el visor distingue archivo y vista previa', () => {
+            assert(doc.querySelectorAll('#readout').length === 1);
+            assert(doc.querySelector('#scene + #viewerInfo #readout #previewActual') === $('previewActual'));
+            assert($('previewInfo').getClientRects().length && $('telSize').textContent !== '—');
+            assert($('adjustments').contains($('previewQuality')));
+            checkPreview('Rápida', lowW, lowH);
+        });
 
         // 2. Importar JSON con constantes conocidas (identidad) y ROI
         const origRoi = { x: 400, y: 300, w: 600, h: 450 };
@@ -616,6 +636,7 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         await waitReady(W, H);
         await waitFor(() => $('pixelView').getAttribute('aria-pressed') === 'true', 'modo 1:1 activo');
         const after1to1 = await exportParams();
+        checkPreview('Original', W, H);
         assert(after1to1.annotations?.items[0].a.x === W/2 + 1, 'Anotación desplazada en 1:1');
         assertIdentityConstants(after1to1, 'tras pulsar 1:1');
         assert(JSON.stringify(after1to1.processing.regionOfInterest) === JSON.stringify(origRoi), 'ROI exacto en 1:1');
@@ -626,6 +647,7 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         $('previewQuality').dispatchEvent(new win.Event('change', { bubbles: true }));
         await waitReady(lowW, lowH);
         const afterBackLow = await exportParams();
+        checkPreview('Rápida', lowW, lowH);
         await asyncTest('Anotaciones sin deriva al cambiar de resolución y sin cambios al tratamiento', async () => {
             assert(JSON.stringify(afterBackLow.annotations) === JSON.stringify(after1to1.annotations));
             assert(JSON.stringify(afterBackLow.derivedConstants) === JSON.stringify(afterImport.derivedConstants));
