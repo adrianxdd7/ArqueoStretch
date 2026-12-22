@@ -35,6 +35,7 @@ export const UIController = {
     sourceSize: null,
     sourceBlob: null,
     sourceInfo: null,
+    annotations: null,
     currentConstants: null,
     restoredConstants: null,
     restoredRoi: null,
@@ -571,10 +572,20 @@ export const UIController = {
             const file = e.target.files[0];
             e.target.value = '';
             if (!file) return;
+            const version = ProcessingController.imageVersion;
             try {
                 const data = JSON.parse(await file.text());
+                if (version !== ProcessingController.imageVersion) return;
                 const analysis = readAnalysis(data, this.sourceSize, this.currentOriginalData);
+                if (analysis.annotations && this.annotations?.items.length) {
+                    if (!await Dialog.confirm('¿Sustituir las anotaciones actuales?', 'Anotaciones') ||
+                        version !== ProcessingController.imageVersion) return;
+                }
                 if (this.applyConfigObject(analysis.cfg, analysis)) {
+                    if (analysis.annotations) {
+                        this.annotations = analysis.annotations;
+                        window.dispatchEvent(new Event('as:annotations'));
+                    }
                     const status = analysis.constants
                         ? "Realce restaurado. Comprueba que usas la misma fotografía."
                         : "Parámetros cargados desde el archivo.";
@@ -1005,6 +1016,7 @@ export const UIController = {
 
         if (previous) TrainingMarker.redraw();
         this.updatePreviewReadout(w, h);
+        if (!this.reloadingSameImage) this.annotations = { version: 1, width: srcW, height: srcH, items: [] };
         window.dispatchEvent(new Event('as:photo'));
 
         if (!this.isLabMode && !this.reloadingSameImage) this.applyPresetValues();

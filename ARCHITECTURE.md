@@ -1,6 +1,6 @@
 # Arquitectura y mapa técnico
 
-Mapa técnico de 0.17.0 en revisión. [README.md](README.md) contiene la explicación matemática y las convenciones de diseño.
+Mapa técnico de 0.18.0 en revisión. [README.md](README.md) contiene la explicación matemática y las convenciones de diseño.
 
 ## Flujo de datos
 
@@ -10,6 +10,13 @@ Mapa técnico de 0.17.0 en revisión. [README.md](README.md) contiene la explica
 4. `worker/stretch.js` calcula estadísticas y constantes (PCA, percentiles) con los espacios de `worker/color-space.js` y álgebra `worker/linalg.js`. La exportación reutiliza constantes de tratamiento cuando corresponde. Los filtros de estructura (`worker/structural-filters.js`) requieren vecindad y márgenes de banda.
 5. `js/export-manager.js` fija las opciones y serializa los parámetros antes de esperar al worker. `worker.js` envía las mismas filas RGB a `worker/png-writer.js` o `worker/tiff-writer.js`. JPEG usa un canvas para recodificar el PNG. `js/analysis-parameters.js` valida constantes y reescala la ROI del JSON.
 6. Extracción de forma: `js/training-marker.js`, `js/shape-extractor.js`, `worker/shape-classifier.js`, `worker/morphology.js`: muestras sobre original, estimación gaussiana pintura/soporte, umbral/limpieza y exportación. No equivale a segmentación objetiva del pigmento.
+
+### Capa de anotaciones en 0.18
+
+- `js/annotations.js` gestiona trazado, teclado y edición en ambos diseños. El SVG se sitúa en `viewportInner`, fuera del canvas y del worker. La superficie de captura solo intercepta gestos al dibujar. El encaje usa la proporción real de la vista previa y el rectángulo transformado del canvas.
+- `js/annotation-layer.js` valida y dibuja `annotations` de versión 1. La capa lleva `width`, `height` de la fuente orientada y una lista `items`. Las marcas tienen `type`, `label` y `a: {x,y}`. Para `zone` y `distance` se guarda también `b`. Origen en la esquina superior izquierda. Los bordes opuestos están en (ancho, alto). Se mantienen las coordenadas fraccionarias originales al cambiar de resolución. El redondeo de distancias solo se aplica a la etiqueta.
+- `readAnalysis` valida dimensiones, extremos, etiquetas y número de marcas antes de cambiar la interfaz. Importar sin capa conserva las observaciones de la foto actual. Si hay observaciones y se importa otra capa, se pide confirmación. Cambiar de foto borra la capa, el último borrado y el permiso de inclusión en el JSON habitual.
+- Los SVG usan nodos de texto y atributos controlados. La composición toma una copia de la capa al pulsar el botón e incrusta el PNG procesado mediante fragmentos Base64. No se crea un segundo canvas de imagen completa. Los textos se incluyen expresamente al exportar desde el editor, sin depender de la visibilidad de la capa. No se añaden notas a ASW1 ni a los favoritos.
 
 ### Exportación en 0.17
 

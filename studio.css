@@ -599,3 +599,39 @@ body[data-view=compare] #studio #rail {
 @media (max-height: 420px) {
     #studio .welcome .release-number { right: 12px; bottom: 8px; font-size: 11px; }
 }
+
+/* Anotaciones en el visor compartido. El SVG sigue al lienzo transformado.
+   Solo se capturan gestos durante el trazado de una marca. */
+#annotationLayer { position:absolute; pointer-events:none; overflow:hidden; }
+#annotationBtn {
+    position:absolute; left:12px; top:12px; z-index:11;
+    border-radius:24px; min-height:36px; min-width:36px; padding:8px;
+    background:#17181cd9; border:1px solid #ffffff24; color:var(--chalk);
+}
+#annotationBtn:hover { background:var(--raised-hi); }
+#annotationCount:empty, #notesStatus:empty { display:none; }
+#annotationPad { position:absolute; inset:0; z-index:9; cursor:crosshair; touch-action:none; }
+#annotationPad:focus-visible { outline-offset:-3px; }
+#viewerCard:has(#annotationPad:not(.hidden)) .stage__zoom,
+#scene:has(#annotationPad:not(.hidden)) :is(#minimap,#labels),
+:is(.camera-on,.extraction-mode-active,[data-view=compare]) :is(#annotationBtn,#annotationLayer,#annotationPad),
+:is(.focused,.clean-screen,.show-original) #annotationBtn,
+[data-inspect=split] #annotationBtn { display:none; }
+#notesDialog {
+    margin:auto; padding:0; border:0; background:transparent; color:var(--chalk);
+    width:min(440px,calc(100vw - 24px)); max-height:90dvh; border-radius:var(--r-lg);
+    overscroll-behavior:contain;
+}
+#notesDialog::backdrop { background:#05060996; }
+#notesDialog .dialog__box { max-width:none; }
+#notesDialog .notes-row, #notesDialog .notes-buttons {
+    display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+}
+#notesDialog .notes-buttons .btn { flex:1 1 auto; }
+#notesContent:not([hidden]), #notesList { display:grid; gap:12px; min-width:0; }
+#notesList { max-height:32dvh; overflow:auto; list-style:none; padding:2px; }
+#notesList:empty { display:none; }
+#notesList li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; }
+#notesList label { grid-column:1/-1; color:var(--chalk-2); font-size:var(--t-sm); }
+#notesList .input { min-width:0; }
+#notesStatus { color:var(--teal-hi); }

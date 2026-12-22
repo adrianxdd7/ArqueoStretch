@@ -23,6 +23,7 @@ puede instalar y funciona sin conexión, que es lo normal en una cueva.
   - [Qué algoritmo elegir](#qué-algoritmo-elegir)
   - [Resolución: qué ves y qué exportas](#resolución-qué-ves-y-qué-exportas)
   - [Exportación y reproducibilidad](#exportación-y-reproducibilidad)
+  - [Anotaciones y distancias](#anotaciones-y-distancias)
   - [Extraer forma (calco)](#extraer-forma-calco)
   - [Coordenadas GPS: leer antes de compartir](#coordenadas-gps-leer-antes-de-compartir)
 - [Para modificarlo](#para-modificarlo)
@@ -217,6 +218,43 @@ También puedes generar un **código de configuración** (`ASW1:…`) para pasar
 mismos ajustes a otra persona por mensaje, y guardar configuraciones con nombre
 en tu navegador.
 
+## Anotaciones y distancias
+
+En **Realce**, abre el botón del lápiz en la esquina superior izquierda de
+la foto. Está también en la interfaz clásica. Amplía y desplaza la foto
+antes de elegir una herramienta.
+
+1. Pulsa **Punto** y toca la foto, o elige **Zona** y arrastra entre dos
+   esquinas. Con **Medir** arrastra entre los dos extremos del segmento.
+   Con teclado, mueve el cursor con las flechas (Mayús avanza diez píxeles)
+   y pulsa Intro para fijar cada extremo. Escape cancela el trazado.
+2. Escribe una observación junto al número de la marca. Puedes corregir el
+   texto, ocultar toda la capa o deshacer el último borrado. Se admiten hasta
+   500 marcas y 160 caracteres por etiqueta. Las etiquetas largas se abrevian
+   en la imagen. Se conserva el texto completo en el JSON y el título SVG.
+3. Guarda **Parámetros y anotaciones (.json)** antes de abrir otra foto o
+   cerrar la aplicación. La capa se mantiene en memoria. Para recuperarla,
+   abre la misma foto e importa el JSON. Comprueba visualmente la coincidencia
+   de la foto aunque las dimensiones concuerden.
+
+Las distancias son longitudes en **píxeles de la foto orientada a resolución
+completa**, incluso en una vista reducida. La lectura se redondea a dos
+decimales y no indica la precisión de la observación. No se infieren
+dimensiones físicas de la cámara ni se corrige la perspectiva. Las zonas
+anotadas no intervienen en el cálculo del realce ni en las muestras del calco.
+
+| Salida | Qué contiene |
+|---|---|
+| PNG, JPEG o TIFF habituales | La fotografía elegida, sin anotaciones |
+| JSON habitual | Parámetros. Marca «Incluir anotaciones en el JSON» para añadir la capa |
+| Capa SVG | Marcas y textos sobre fondo transparente, sin fotografía |
+| Realce con capa SVG | El PNG realzado a resolución completa y las marcas vectoriales en un solo SVG |
+
+El SVG compuesto puede ocupar bastante memoria. Para conservar una copia
+editable en ArqueoStretch guarda el JSON y la fuente por separado. Revisa
+los textos antes de compartirlos, incluso si ocultaste la capa en el visor.
+La casilla de GPS también se aplica al JSON guardado desde Anotaciones.
+
 ## Extraer forma (calco)
 
 En **Extraer forma**, marca varios ejemplos de pintura y de soporte. Incluye
@@ -284,6 +322,7 @@ La web es estática. El despliegue copia el módulo de revelado RAW y sus avisos
 | `js/ui-controller.js` | Controlador principal: presets, modos, eventos, pipeline de carga de imagen |
 | `js/processing-controller.js` | Coordinación con `worker.js` (mensajes, cola, exportación) |
 | `js/analysis-parameters.js` | Validación de constantes del JSON y ajuste de la selección a la vista previa |
+| `js/annotations.js`, `js/annotation-layer.js` | Editor, geometría, validación y exportación vectorial de observaciones |
 | `js/export-manager.js` | Exportación de PNG/TIFF/JPEG y parámetros JSON |
 | `js/shape-extractor.js` | Interfaz de extracción de forma: mapa de calor, umbral, contorno SVG |
 | `js/webgl-pipeline.js` | Shaders WebGL2 de la previsualización en vivo |

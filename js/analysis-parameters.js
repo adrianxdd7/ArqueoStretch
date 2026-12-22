@@ -1,5 +1,6 @@
 import { VALID_FILTERS } from './filters.js';
 import { spaceParams } from '../worker/color-space.js';
+import { readLayer } from './annotation-layer.js';
 
 function vector(v) {
     return Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
@@ -45,7 +46,7 @@ export function readAnalysis(data, source, preview) {
     const filter = cfg?.filter || cfg?.algorithm;
     if (!VALID_FILTERS.includes(filter)) throw new Error("Algoritmo desconocido.");
     const image = data.image;
-    const analysis = !!(image || data.derivedConstants || cfg.regionOfInterest);
+    const analysis = !!(image || data.derivedConstants || cfg.regionOfInterest || data.annotations !== undefined);
     if (!analysis) return { cfg };
     if (!source || !preview) throw new Error("Abre primero la fotografía original.");
     if (!image || image.sourceWidth !== source.width || image.sourceHeight !== source.height) {
@@ -66,5 +67,5 @@ export function readAnalysis(data, source, preview) {
         previewWidth: image.previewWidth,
         previewHeight: image.previewHeight
     } : null;
-    return { cfg, constants, roi, roiSource };
+    return { cfg, constants, roi, roiSource, annotations: readLayer(data.annotations, source) };
 }

@@ -41,8 +41,43 @@ import { languages, messages } from './js/translations.js';
 import { gridColumns } from './js/layout.js';
 import { crc32 } from './worker/png-writer.js';
 import { TiffWriter, TIFF_SIZE_ERROR } from './worker/tiff-writer.js';
+import { readLayer, photoBox, sourcePoint, measure, svgFile } from './js/annotation-layer.js';
 
 const results = [];
+
+const exampleLayer = {
+    version: 1, width: 800, height: 600, items: [
+        { type: 'point', a: { x: 400, y: 300 }, label: 'A & B <script>c<\/script>' },
+        { type: 'zone', a: { x: 200, y: 180 }, b: { x: 20, y: 40 }, label: 'Zona' },
+        { type: 'distance', a: { x: 30, y: 40 }, b: { x: 60, y: 80 }, label: '' }
+    ]
+};
+
+test('Anotaciones: márgenes, zoom y coordenadas sobre la fuente', () => {
+    const box = photoBox({ left: -100, top: -40, width: 1200, height: 600 }, { width: 400, height: 300 });
+    assert(box.left === 100 && box.width === 800 && box.height === 600);
+    assert(!sourcePoint(0, 40, box, exampleLayer), 'Aceptó un clic en el margen');
+    const p = sourcePoint(500, 260, box, exampleLayer);
+    assert(p.x === 400 && p.y === 300);
+    assert(sourcePoint(910, 600, box, exampleLayer, true).x === 800);
+    assert(measure(exampleLayer.items[2]) === '50 px');
+});
+
+test('Anotaciones: rechazar geometrías y versiones incompatibles antes de importar', () => {
+    const source = { width: 800, height: 600 };
+    const data = { processing: { algorithm: 'dog' }, image: { sourceWidth: 800, sourceHeight: 600 } };
+    assert(readAnalysis(data, source, source).annotations === null);
+    for (const change of [{ width: 799 }, { version: 2 }, { items: [null] },
+        { items: [{ type: 'point', a: { x: -1, y: 8 }, label: '' }] },
+        { items: [{ type: 'zone', a: {x: 1, y: 1}, b: {x: 1, y: 3}, label: '' }] },
+        { items: [{ type: 'distance', a: {x: NaN,y: 2}, b: {x: 2,y: 4}, label: '' }] },
+        { items: Array(501).fill(exampleLayer.items[0]) }]) {
+        let failed = false;
+        try { readAnalysis({ ...data, annotations: { ...exampleLayer, ...change } }, source, source); }
+        catch { failed = true; }
+        assert(failed, 'Aceptó una capa inválida');
+    }
+});
 
 test("Todos los idiomas tienen traducción para cada entrada", () => {
     assert(languages.join() === 'en,gl,pt,ca,fr,it,de');
@@ -321,6 +356,31 @@ async function asyncTest(name, fn) {
     }
 }
 
+await asyncTest('SVG: texto literal, capa independiente y composición sin modificar el PNG', async () => {
+    const layer = readLayer(exampleLayer, exampleLayer);
+    const xml = async blob => new DOMParser().parseFromString(await blob.text(), 'image/svg+xml');
+    const notes = await xml(await svgFile(layer));
+    assert(!notes.querySelector('parsererror, image, script'));
+    assert(notes.querySelector('title').textContent === layer.items[0].label);
+    assert(notes.querySelector('rect').getAttribute('width') === '180');
+    assert(notes.documentElement.getAttribute('viewBox') === '0 0 800 600');
+    const canvas = new OffscreenCanvas(800, 600);
+    const noise = new Uint8ClampedArray(800*600*4);
+    let seed = 41;
+    for (let i=0; i<noise.length; i++) {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        noise[i] = i % 4 === 3 ? 255 : seed >>> 24;
+    }
+    canvas.getContext('2d').putImageData(new ImageData(noise,800,600),0,0);
+    const png = await canvas.convertToBlob();
+    assert(png.size > 3 * 262144, 'Faltan bloques Base64');
+    const composed = await xml(await svgFile(layer, png));
+    const uri = composed.querySelector('image').getAttribute('href');
+    assert(uri.startsWith('data:image/png;base64,'));
+    const decoded = Uint8Array.from(atob(uri.split(',')[1]), c => c.charCodeAt(0));
+    identical(decoded, new Uint8Array(await png.arrayBuffer()), 'PNG incrustado');
+});
+
 await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva constantes y ROI", async () => {
     const storageKeys = [
         'arqueostretch_desktop_quality', 'arqueostretch_preview_quality',
@@ -490,6 +550,45 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         assert(JSON.stringify(afterImport.processing.regionOfInterest) === JSON.stringify(lowExpectedRoi), 'ROI inicial tras importar');
         assertOverlayMatchesRoi(lowExpectedRoi, 'tras importar JSON');
 
+        await asyncTest('Marcar con teclado, ocultar, recuperar y guardar solo con consentimiento', async () => {
+            $('annotationBtn').click();
+            doc.querySelector('[data-mark="point"]').click();
+            const key = value => $('annotationPad').dispatchEvent(new win.KeyboardEvent('keydown', { key: value }));
+            key('ArrowRight');
+            key('Enter');
+            $('mark-0').value = 'Observación A';
+            $('mark-0').dispatchEvent(new win.Event('input'));
+            $('notesVisible').click();
+            assert(!$('annotationLayer').childElementCount);
+            $('notesVisible').click();
+            doc.querySelector('#notesList button').click();
+            $('notesUndo').click();
+            $('notesClose').click();
+            assert(!(await exportParams()).annotations);
+            $('includeNotes').click();
+            const params = await exportParams();
+            const mark = params.annotations.items[0];
+            assert(mark.a.x === W/2 + 1 && mark.a.y === H/2 && mark.label === 'Observación A');
+            assertIdentityConstants(params, 'al anotar');
+            assert(JSON.stringify(params.processing.regionOfInterest) === JSON.stringify(lowExpectedRoi));
+        });
+
+        await asyncTest('Un toque no se propaga al editor y Escape cancela la marca provisional', async () => {
+            $('annotationBtn').click();
+            doc.querySelector('[data-mark="zone"]').click();
+            const pad = $('annotationPad');
+            const touch = new win.Event('touchstart', { cancelable: true, bubbles: true });
+            pad.dispatchEvent(touch);
+            assert(touch.defaultPrevented, 'Quedó activo el clic de compatibilidad');
+            const key = value => pad.dispatchEvent(new win.KeyboardEvent('keydown', { key: value, bubbles: true }));
+            key('Enter');
+            key('ArrowDown');
+            key('ArrowRight');
+            key('Escape');
+            assert(pad.classList.contains('hidden') && !$('notesDialog').open);
+            assert((await exportParams()).annotations.items.length === 1);
+        });
+
         await asyncTest('WebGL2: dos pérdidas y restauraciones con JSON y ROI', async () => {
             const canvas = $('canvasView');
             const gl = canvas.getContext('webgl2');
@@ -517,6 +616,7 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         await waitReady(W, H);
         await waitFor(() => $('pixelView').getAttribute('aria-pressed') === 'true', 'modo 1:1 activo');
         const after1to1 = await exportParams();
+        assert(after1to1.annotations?.items[0].a.x === W/2 + 1, 'Anotación desplazada en 1:1');
         assertIdentityConstants(after1to1, 'tras pulsar 1:1');
         assert(JSON.stringify(after1to1.processing.regionOfInterest) === JSON.stringify(origRoi), 'ROI exacto en 1:1');
         assertOverlayMatchesRoi(origRoi, 'en 1:1');
@@ -526,6 +626,13 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
         $('previewQuality').dispatchEvent(new win.Event('change', { bubbles: true }));
         await waitReady(lowW, lowH);
         const afterBackLow = await exportParams();
+        await asyncTest('Anotaciones sin deriva al cambiar de resolución y sin cambios al tratamiento', async () => {
+            assert(JSON.stringify(afterBackLow.annotations) === JSON.stringify(after1to1.annotations));
+            assert(JSON.stringify(afterBackLow.derivedConstants) === JSON.stringify(afterImport.derivedConstants));
+            const reread = readAnalysis(afterBackLow, {width: W, height: H}, {width: lowW, height: lowH});
+            assert(reread.annotations.items[0].a.x === W/2 + 1);
+            assert(reread.annotations.items[0].label === 'Observación A');
+        });
         assertIdentityConstants(afterBackLow, 'al volver a vista baja');
         assert(JSON.stringify(afterBackLow.processing.regionOfInterest) === JSON.stringify(lowExpectedRoi), 'ROI sin deriva en vista baja');
         assertOverlayMatchesRoi(lowExpectedRoi, 'al volver a vista baja');
@@ -559,6 +666,8 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
             $('readout').dataset.kind === 'ok',
         'carga de segunda fotografía');
         const afterNewPhoto = await exportParams();
+        assert(!afterNewPhoto.annotations && !$('includeNotes').checked && !$('annotationLayer').childElementCount,
+            'Otra foto heredó la capa o el permiso de exportación');
         assert(afterNewPhoto.reproducibility.constantsSource === 'computed');
         assert(!afterNewPhoto.processing.regionOfInterest, 'otra foto debe descartar el ROI previo');
         assert(afterNewPhoto.derivedConstants.means.some(v => Math.abs(v) > 1), 'otra foto debe recalcular constantes');
@@ -887,6 +996,7 @@ if (crossOriginIsolated && 'serviceWorker' in navigator) {
         for (const path of ['index.html', 'tests.html', 'app.js', 'worker.js?isolated=1',
             'worker/proofs.js?isolated=1', 'worker/structural-filters.js', 'worker/morphology.js',
             'js/webgl-pipeline.js', 'js/shape-extractor.js', 'worker/photo-import.js', 'worker/tiff-writer.js',
+            'js/annotations.js', 'js/annotation-layer.js',
             'vendor/raw/libraw.js', 'vendor/raw/libraw.wasm']) {
             assert((await cache.match('./' + path))?.ok, 'Falta en caché: ' + path);
         }
