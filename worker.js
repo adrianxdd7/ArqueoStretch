@@ -124,7 +124,7 @@ function handleProcess(data) {
  * dibujar el mapa de calor sin tener que volver a pedirlo.
  */
 function handleShapeCompute(data) {
-    const version = data.version;
+    const { version, sampleRevision } = data;
     try {
         const { imgData, regions } = data;
         if (!imgData || !imgData.data || imgData.width <= 0 || imgData.height <= 0) {
@@ -155,11 +155,11 @@ function handleShapeCompute(data) {
         shapeConstants.nAmbiguous = nAmbiguous;
         shapeConstants.nTotal = numPixels;
 
-        self.postMessage({ type: 'shape', shapeConstants, probability, width: w, height: h, version }, [probability.buffer]);
+        self.postMessage({ type: 'shape', shapeConstants, probability, width: w, height: h, version, sampleRevision }, [probability.buffer]);
 
     } catch (err) {
         self.postMessage({
-            type: 'shape',
+            type: 'shape', sampleRevision,
             error: (err && err.message) ? err.message : String(err),
             version
         });

@@ -741,6 +741,53 @@ await asyncTest("Cambiar resolución o pulsar 1:1 tras importar JSON conserva co
                 assert(bitmap.width === output.width && bitmap.height === output.height);
             } finally { bitmap.close(); }
         });
+        await asyncTest('Calco: editar o borrar muestras descarta la clasificación visible y la pendiente', async () => {
+            doc.querySelector('button[data-view="trace"]').click();
+            const mark = (id, offset) => {
+                $(id).click();
+                const card = $('viewerCard'), rect = card.getBoundingClientRect();
+                const x = rect.left + rect.width / 2 + offset, y = rect.top + rect.height / 2;
+                card.dispatchEvent(new win.MouseEvent('mousedown', { clientX:x, clientY:y, bubbles:true }));
+                win.dispatchEvent(new win.MouseEvent('mouseup', { clientX:x+24, clientY:y+24 }));
+                $(id).click();
+            };
+            const checkInvalid = () => {
+                assert($('shapeOverlayToggle').disabled && $('shapeOverlayCanvas').classList.contains('hidden'));
+                for (const id of ['exportShapeProbBtn','exportShapeSilhouetteBtn','exportShapeContourBtn']) {
+                    assert($(id).disabled, 'Sigue disponible ' + id);
+                }
+            };
+            mark('markPaintBtn', -60);
+            mark('markSupportBtn', 0);
+            $('calcShapeBtn').click();
+            await waitFor(() => !$('exportShapeContourBtn').disabled, 'primer calco');
+            mark('markPaintBtn', 40);
+            checkInvalid();
+
+            // Observar la respuesta real del worker después de borrar, sin temporizadores arbitrarios.
+            const post = win.Worker.prototype.postMessage;
+            let received = false;
+            try {
+                win.Worker.prototype.postMessage = function(job, ...args) {
+                    if (job.type === 'shape') this.addEventListener('message', function done(e) {
+                        if (e.data.type !== 'shape') return;
+                        received = true;
+                        this.removeEventListener('message', done);
+                    });
+                    return post.call(this, job, ...args);
+                };
+                $('calcShapeBtn').click();
+                $('clearTrainingBtn').click();
+                await waitFor(() => received, 'clasificación tardía');
+                checkInvalid();
+            } finally { win.Worker.prototype.postMessage = post; }
+            mark('markPaintBtn', -60);
+            mark('markSupportBtn', 0);
+            $('calcShapeBtn').click();
+            await waitFor(() => !$('exportShapeContourBtn').disabled, 'calco con las muestras nuevas');
+            $('clearTrainingBtn').click();
+            checkInvalid();
+        });
     } finally {
         iframe.remove();
         for (const [k, v] of Object.entries(savedStorage)) {

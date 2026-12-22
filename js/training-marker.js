@@ -3,12 +3,8 @@
 //
 // Zonas de entrenamiento (pintura / soporte)
 //
-// Fase 1 del clasificador supervisado: solo marca y guarda las zonas, en
-// píxeles de imagen, con la misma mecánica de arrastrar que ya usa
-// RoiSelector para la zona de cálculo. Todavía no alimenta ninguna
-// clasificación — eso llega en la fase siguiente, cuando el worker
-// sustituya el k-medias actual por un clasificador estadístico entrenado
-// con estas zonas.
+// Las zonas se guardan en píxeles de la vista. Solo se notifica una edición
+// al confirmar una marca válida o borrar las muestras, nunca al redibujar.
 // =========================================================================
 import { el } from './dom.js';
 import { UIController } from './ui-controller.js';
@@ -22,7 +18,8 @@ export const TrainingMarker = {
     dragBox: null,
     regions: { pintura: [], soporte: [] },   // {x, y, w, h} en píxeles de imagen
 
-    init() {
+    init(onChange) {
+        this.onChange = onChange;
         this.card = el('viewerCard');
         this.overlayContainer = el('trainingOverlay');
 
@@ -115,12 +112,14 @@ export const TrainingMarker = {
         }
 
         this.regions[this.mode].push({ x: Math.round(c0.x), y: Math.round(c0.y), w: Math.round(regW), h: Math.round(regH) });
+        this.onChange();
         this.redraw();
         this.updateCounts();
     },
 
     clearAll() {
         this.regions = { pintura: [], soporte: [] };
+        this.onChange();
         this.redraw();
         this.updateCounts();
     },

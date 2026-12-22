@@ -6,6 +6,7 @@ Este registro comienza con la base pública 0.16.1; no reconstruye artificialmen
 
 - La pestaña muestra «ArqueoStretch» en todos los idiomas. El icono de bienvenida conserva el contorno de la imagen sin el borde claro superpuesto.
 - Ficha compacta en la esquina inferior izquierda del visor, con estado, dimensiones, megapíxeles, peso y calidad de vista previa. Muestra las dimensiones de trabajo cuando se reduce la vista. Se oculta al marcar muestras, seleccionar una zona o dibujar anotaciones. El selector sigue en Ajustes.
+- Calco experimental. Al añadir o borrar muestras se descartan el mapa y la limpieza anteriores, incluidas las respuestas pendientes. Las tres exportaciones de calco se habilitan de nuevo al recalcular. Se conserva el método de clasificación.
 
 ## 0.18.0 — en revisión
 

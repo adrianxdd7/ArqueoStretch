@@ -28,6 +28,7 @@ export const ShapeExtractor = {
     width: 0,
     height: 0,
     computing: false,
+    sampleRevision: 0,
     threshold: 0.5,
 
     // Limpieza morfológica: quita motas sueltas de la máscara ya recortada
@@ -53,7 +54,18 @@ export const ShapeExtractor = {
         this.onMorphRadiusChange();
     },
 
+    samplesChanged() {
+        if (!this.computing && !this.shapeConstants) return;
+        const wasComputing = this.computing;
+        this.reset();
+        el('shapeStatus').textContent = 'Las muestras han cambiado. Vuelve a calcular la clasificación.';
+        if (wasComputing && !ProcessingController.busy && !ExportManager.exporting) {
+            UIController.updateStatus('Listo', 'ok');
+        }
+    },
+
     reset() {
+        this.sampleRevision++;
         this.shapeConstants = null;
         this.probability = null;
         this.width = 0;
@@ -95,12 +107,14 @@ export const ShapeExtractor = {
             type: 'shape',
             imgData: { width: originalData.width, height: originalData.height, data: bufferCopy },
             regions: TrainingMarker.regions,
+            sampleRevision: this.sampleRevision,
             version: ProcessingController.imageVersion
         }, [bufferCopy.buffer]);
     },
 
     handleWorkerMessage(data) {
-        if (data.version !== ProcessingController.imageVersion) return;
+        if (data.version !== ProcessingController.imageVersion ||
+            data.sampleRevision !== this.sampleRevision) return;
         this.computing = false;
         el('calcShapeBtn').disabled = false;
 

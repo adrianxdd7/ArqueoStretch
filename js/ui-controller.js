@@ -204,7 +204,7 @@ export const UIController = {
         ResizerController.init();
         RoiSelector.init();
         ShapeExtractor.init();
-        TrainingMarker.init();
+        TrainingMarker.init(() => ShapeExtractor.samplesChanged());
         this.setupEventListeners();
         this.switchUIMode(false);
         this.offscreenCanvas = document.createElement('canvas');

@@ -16,11 +16,12 @@ La suite en tests.html incluye matemáticas, traducciones y layout, CRC/PNG, cla
 
 ## Regresión de 0.19.0
 
-Se esperan **50 pruebas** con WebGL2, aislamiento y service worker. Repetir sin conexión tras la primera carga.
+Se esperan **51 pruebas** con WebGL2, aislamiento y service worker. Repetir sin conexión tras la primera carga.
 
 1. Comprobar el icono sin líneas claras, la pestaña «ArqueoStretch» en los ocho idiomas y la ausencia de datos en la bienvenida del estudio.
 2. Abrir una foto de más de 1,2 Mpx. Cambiar de Rápida a 1:1 y volver. Las dimensiones de la vista deben seguir al lienzo, mientras que los datos del original permanecen iguales. Si el dispositivo limita Original, debe leerse «Reducida».
 3. Revisar la ficha inferior izquierda en escritorio y en móvil vertical y horizontal. Ampliar y arrastrar el minimapa, alternar entre Realce, Comparar, Calco y diseño clásico, y ocultar los controles. Comprobar que los avisos largos no desplazan la ROI al importar un JSON.
+4. Calcular un calco y añadir una muestra. Verificar que se retiran el mapa y las opciones de exportación hasta recalcular. Borrar las muestras durante el cálculo y comprobar que la respuesta tardía no reactiva el calco anterior.
 
 ## Regresión de 0.18.0
 

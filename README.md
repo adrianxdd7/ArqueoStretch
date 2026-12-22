@@ -265,7 +265,9 @@ ambas en el mismo recuadro.
    gaussiana para cada clase a partir de las muestras RGB de la vista previa
    original. Las muestras son independientes del filtro de realce y de su zona
    de cálculo. El modelo compara las verosimilitudes de cada píxel suponiendo
-   igual probabilidad inicial para las dos clases.
+   igual probabilidad inicial para las dos clases. Si añades o borras muestras,
+   se retira el mapa anterior. Vuelve a pulsar **Calcular clasificación** con
+   muestras de ambas clases para poder exportar el calco actualizado.
 2. **Mapa de probabilidad.** El resultado expresa el parecido relativo con las
    muestras. Un valor alto por sí solo no demuestra que haya pigmento. El
    indicador de ambigüedad cuenta los valores entre 0,35 y 0,65. Desde la
